@@ -11,7 +11,7 @@ local L, table, ipairs, pairs, type, error = _G.L, table, ipairs, pairs, type, e
 
 module "luci.http"
 
-HTTP_MAX_CONTENT      = 1024*100		-- 100 kB maximum content size
+HTTP_MAX_CONTENT      = 20*1024*1024		-- 20 MiB maximum content size
 
 function close()
 	L.http:close()
