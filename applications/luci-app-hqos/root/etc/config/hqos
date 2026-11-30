@@ -1,0 +1,4 @@
+config hqos 'global'
+	option enabled '0'
+	option backend 'auto'
+	option interface 'br-lan'

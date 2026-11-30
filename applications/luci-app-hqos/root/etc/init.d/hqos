@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+START=95
+STOP=10
+USE_PROCD=1
+
+start_service() {
+	/usr/sbin/hqos apply
+}
+
+stop_service() {
+	/usr/sbin/hqos stop
+}
+
+reload_service() {
+	/usr/sbin/hqos apply
+}
+
+service_triggers() {
+	procd_add_reload_trigger hqos firewall network
+}

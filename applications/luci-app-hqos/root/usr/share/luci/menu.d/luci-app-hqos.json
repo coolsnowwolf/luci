@@ -1,0 +1,8 @@
+{
+	"admin/network/hqos": {
+		"title": "Client QoS",
+		"order": 65,
+		"action": { "type": "view", "path": "hqos" },
+		"depends": { "acl": [ "luci-app-hqos" ], "uci": { "hqos": true } }
+	}
+}

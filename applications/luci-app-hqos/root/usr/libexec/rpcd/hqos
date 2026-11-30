@@ -1,0 +1,16 @@
+#!/usr/bin/lua
+-- SPDX-License-Identifier: GPL-2.0-only
+local json=require 'luci.jsonc'
+if arg[1]=='list' then
+ print('{"status":{},"get":{"mac":""},"set":{"mac":"","name":"","upload":0,"download":0,"connections":0}}')
+elseif arg[1]=='call' then
+ local manager=require 'hqos.manager'
+ local request=json.parse(io.read('*a') or '') or {}
+ local ok,result=pcall(function()
+  if arg[2]=='status' then return manager.status() end
+  if arg[2]=='get' then return manager.get(request.mac) end
+  if arg[2]=='set' then return manager.set(request) end
+  error('Unknown method')
+ end)
+ print(json.stringify(ok and result or {error=tostring(result)}))
+end
