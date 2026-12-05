@@ -98,8 +98,23 @@ return view.extend({
 			o.value('1', _('FULLCONENAT'));
 			o.value('2', _('Broadcom Fullcone NAT1'));
 			addTCPCCAOption();
-			if (fw4)
-				o = s.option(form.Flag, 'fullcone6', _('Enable FullCone NAT6'));
+			if (fw4) {
+				o = s.option(form.ListValue, 'fullcone6', _('Enable FullCone NAT6'));
+				o.value('0', _('Disable'));
+				o.value('1', _('FULLCONENAT'));
+				o.value('2', _('Broadcom Fullcone NAT1'));
+				o.default = '0';
+				o.load = function(section_id) {
+					const value = form.ListValue.prototype.load.call(this, section_id);
+
+					if ([ 'on', 'true', 'yes' ].includes(value))
+						return '1';
+					if ([ 'off', 'false', 'no' ].includes(value))
+						return '0';
+
+					return value;
+				};
+			}
 		}
 		else {
 			addTCPCCAOption();
