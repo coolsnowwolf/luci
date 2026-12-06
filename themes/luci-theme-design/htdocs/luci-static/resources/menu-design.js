@@ -18,12 +18,24 @@ return baseclass.extend({
 
 		this.dynamicMenuTargets = {};
 
-		this.syncConditionalMenuCache()
+		ui.menu.load().then(L.bind(this.render, this))
 			.then(L.bind(function() {
-				return this.resolveDynamicMenuTargets()
-					.then(L.bind(function() {
-						return ui.menu.load().then(L.bind(this.render, this));
+				return Promise.all([
+					this.syncConditionalMenuCache(),
+					this.resolveDynamicMenuTargets()
+				]);
+			}, this)).then(L.bind(function(results) {
+				if (results[0]) {
+					return ui.menu.load().then(L.bind(function(tree) {
+						var mode = L.env.requestpath?.[0] || 'admin';
+						if (tree.children?.[mode])
+							this.renderMainMenu(tree.children[mode], mode, 0, true);
 					}, this));
+				}
+				var target = this.dynamicMenuTargets['admin/status/nftables'];
+				var link = document.querySelector('#mainmenu a[href$="/admin/status/nftables"]');
+				if (target && link)
+					link.href = L.url.apply(L, target.split('/'));
 			}, this));
 	},
 
@@ -120,6 +132,7 @@ return baseclass.extend({
 				// Reload only the menu: navigating here can abort form saves.
 				ui.menu.menu = null;
 				window.localStorage.setItem(storageKey, stamp);
+				return true;
 			});
 		}, this));
 	},
@@ -217,7 +230,7 @@ return baseclass.extend({
 		ev.stopPropagation();
 	},
 
-	renderMainMenu: function(tree, url, level) {
+	renderMainMenu: function(tree, url, level, replace) {
 		var l = (level || 0) + 1,
 		    ul = E('ul', { 'class': level ? 'slide-menu' : 'nav' }),
 		    children = ui.menu.getChildren(tree);
@@ -250,7 +263,19 @@ return baseclass.extend({
 		if (l == 1) {
 			var container = document.querySelector('#mainmenu');
 
-			container.appendChild(ul);
+			if (replace) {
+				var expanded = new Set(Array.from(container.querySelectorAll('.slide.active > a.menu'))
+					.map(function(link) { return link.getAttribute('data-title'); }));
+				ul.querySelectorAll('.slide > a.menu').forEach(function(link) {
+					if (expanded.has(link.getAttribute('data-title'))) {
+						link.classList.add('active');
+						link.parentElement.classList.add('active');
+					}
+				});
+				container.replaceChildren(ul);
+			} else {
+				container.appendChild(ul);
+			}
 			container.style.display = '';
 		}
 

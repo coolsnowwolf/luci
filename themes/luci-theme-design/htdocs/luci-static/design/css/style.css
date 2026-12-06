@@ -856,6 +856,22 @@ span[data-indicator="uci-changes"] {
     content: "\72";
 }
 
+.main > .main-left > .nav > .slide > a[data-title="FTTR_Networking"]::before,
+.main > .main-left > .nav > .slide > a[data-title="FTTR_组网"]::before {
+    content: "";
+    width: 1.2rem;
+    height: 1.1rem;
+    vertical-align: middle;
+    background:
+        radial-gradient(circle, currentColor 52%, transparent 58%) center top / .48rem .48rem no-repeat,
+        radial-gradient(circle, currentColor 52%, transparent 58%) left bottom / .48rem .48rem no-repeat,
+        radial-gradient(circle, currentColor 52%, transparent 58%) right bottom / .48rem .48rem no-repeat,
+        linear-gradient(currentColor, currentColor) center .32rem / .1rem .34rem no-repeat,
+        linear-gradient(currentColor, currentColor) center .6rem / .72rem .1rem no-repeat,
+        linear-gradient(currentColor, currentColor) .19rem .64rem / .1rem .25rem no-repeat,
+        linear-gradient(currentColor, currentColor) .91rem .64rem / .1rem .25rem no-repeat;
+}
+
 .main > .main-left > .nav > .slide > a[data-title="Modem"]:before,
 .main > .main-left > .nav > li > a[data-title="Modem"]:before,
 .main > .main-left > .nav > .slide > a[data-title="Mobile"]:before,
