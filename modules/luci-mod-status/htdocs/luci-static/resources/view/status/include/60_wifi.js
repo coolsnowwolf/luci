@@ -728,6 +728,9 @@ return baseclass.extend({
 	},
 
 	wifirate(rate) {
+		if (!rate?.rate)
+			return '—';
+
 		let s = `${rate.rate / 1000}\xa0${_('Mbit/s')}, ${rate.mhz}\xa0${_('MHz')}`;
 
 		if (rate?.ht || rate?.vht) s += [
