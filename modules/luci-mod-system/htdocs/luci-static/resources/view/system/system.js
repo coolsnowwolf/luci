@@ -62,12 +62,19 @@ function formatTime(epoch) {
 
 const ntpRedirectSection = 'ntp_redirect';
 
+function isNtpRedirectEnabled() {
+	const rule = uci.get('firewall', ntpRedirectSection);
+	return rule?.['.type'] == 'redirect' && rule.enabled != '0';
+}
+
 function removeNtpRedirect() {
 	if (uci.get('firewall', ntpRedirectSection) != null)
 		uci.remove('firewall', ntpRedirectSection);
 }
 
 function setNtpRedirect() {
+	uci.set('system', 'ntp', 'enable_server', '1');
+
 	if (uci.get('firewall', ntpRedirectSection)?.['.type'] != 'redirect') {
 		removeNtpRedirect();
 		uci.add('firewall', 'redirect', ntpRedirectSection);
@@ -79,6 +86,7 @@ function setNtpRedirect() {
 	uci.set('firewall', ntpRedirectSection, 'src_dport', '123');
 	uci.set('firewall', ntpRedirectSection, 'dest_port', '123');
 	uci.set('firewall', ntpRedirectSection, 'target', 'DNAT');
+	uci.unset('firewall', ntpRedirectSection, 'enabled');
 }
 
 const CBILocalTime = form.DummyValue.extend({
@@ -345,13 +353,11 @@ return view.extend({
 			};
 
 			o = s.taboption('timesync', form.Flag, 'enable_server', _('Provide NTP server'));
+			const ntpServer = o;
 			o.ucisection = 'ntp';
 			o.depends('enabled', '1');
-			o.write = function(section_id, value) {
-				uci.set('system', 'ntp', 'enable_server', value);
-
-				if (value != '1')
-					removeNtpRedirect();
+			o.load = function(section_id) {
+				return isNtpRedirectEnabled() ? '1' : uci.get('system', 'ntp', 'enable_server');
 			};
 
 			o = s.taboption('timesync', widgets.NetworkSelect, 'interface',
@@ -365,17 +371,27 @@ return view.extend({
 
 			o = s.taboption('timesync', form.Flag, '_redirect', _('Redirect NTP requests'),
 				_('Redirect LAN NTP requests to this device.'));
+			const ntpRedirect = o;
 			o.ucisection = 'ntp';
-			o.depends({ enabled: '1', enable_server: '1' });
+			o.depends('enabled', '1');
 			o.cfgvalue = function(section_id) {
-				return uci.get('firewall', ntpRedirectSection)?.['.type'] == 'redirect' ? '1' : '0';
+				return isNtpRedirectEnabled() ? '1' : '0';
 			};
-			o.write = function(section_id, value) {
-				if (value == '1')
-					setNtpRedirect();
-				else
-					removeNtpRedirect();
+			o.onchange = function(ev, section_id, value) {
+				if (value == '1') {
+					const widget = ntpServer.getUIElement(section_id);
+					widget.setValue('1');
+					widget.node.dispatchEvent(new CustomEvent('widget-change', { bubbles: true }));
+				}
 			};
+			ntpServer.onchange = function(ev, section_id, value) {
+				if (value == '0') {
+					const widget = ntpRedirect.getUIElement(section_id);
+					widget.setValue('0');
+					widget.node.dispatchEvent(new CustomEvent('widget-change', { bubbles: true }));
+				}
+			};
+			o.write = setNtpRedirect;
 			o.remove = removeNtpRedirect;
 
 			o = s.taboption('timesync', form.Flag, 'use_dhcp', _('Use DHCP advertised servers'));
