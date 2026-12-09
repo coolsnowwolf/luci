@@ -217,6 +217,8 @@ function addResolvedPort(knownPorts, seenPorts, role, device, mapping, board, sw
 			const devices = L.isObject(board)
 				? (board['network-device'] || board.network_device) : null;
 			const deviceInfo = L.isObject(devices) ? devices[value] : null;
+			if (deviceInfo?.label === 'cpu')
+				continue;
 
 			addKnownPort(knownPorts, seenPorts, role, value,
 				L.isObject(deviceInfo) && isString(deviceInfo.label) ? { label: deviceInfo.label } : null);
@@ -267,8 +269,12 @@ function addSystemEthernetPorts(knownPorts, seenPorts, devices, mapping, board, 
 	if (!Array.isArray(devices))
 		return;
 
+	const conduits = new Set(devices
+		.filter(dev => dev._devstate('devtype') === 'dsa')
+		.map(dev => dev.getParent()?.getName()));
+
 	for (const dev of devices)
-		if (isEnumeratedEthernetPort(dev))
+		if (isEnumeratedEthernetPort(dev) && !conduits.has(dev.getName()))
 			addResolvedPort(knownPorts, seenPorts, 'unknown', dev.getName(), mapping, board, swstate);
 }
 
@@ -783,6 +789,8 @@ return baseclass.extend({
 				portIcon = carrier ? 'up' : 'down';
 			}
 
+			const isSfp = /^sfp[0-9]*$/i.test(port.label || port.device);
+
 			const statsContent = [
 				'\u25b2\u202f%1024.1mB'.format(getPortTXBytes(port)),
 				E('br'),
@@ -799,7 +807,12 @@ return baseclass.extend({
 			return E('div', { 'class': 'ifacebox', 'style': 'margin:.25em;width:100px' }, [
 				E('div', { 'class': 'ifacebox-head', 'style': 'font-weight:bold' }, [ port.label || port.device ]),
 				E('div', { 'class': 'ifacebox-body' }, [
-					E('img', { 'src': L.resource('icons/port_%s.svg').format(portIcon) }),
+					E('img', {
+						'class': isSfp ? 'port-status-sfp-icon' : null,
+						'src': isSfp ? L.resource('icons/port_sfp_%s.png').format(carrier ? 'up' : 'down')
+							: L.resource('icons/port_%s.svg').format(portIcon),
+						'alt': isSfp ? 'SFP' : ''
+					}),
 					E('br'),
 					formatSpeed(carrier, speed, duplex)
 				]),
