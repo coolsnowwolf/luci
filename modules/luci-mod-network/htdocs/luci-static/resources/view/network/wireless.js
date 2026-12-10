@@ -1704,7 +1704,7 @@ function render_mld_member_status(section_id, wifiNets, section) {
 					_('Mode'), ': ', getDisplayedNetworkMode(member.network, hwtype, mode) , ' | ',
 					_('BSSID'), ': ', is_assoc ? bssid : '?', ' | ',
 					_('Channel'), ': ', is_assoc ? channel : '?', ' | ',
-					_('Rate'), ': ', is_assoc ? `${bitrate || '?'} ${_('Mbit/s')}` : '?'
+					_('Bitrate'), ': ', is_assoc ? `${bitrate || '?'} ${_('Mbit/s')}` : '?'
 				]),
 			]);
 		}
