@@ -741,8 +741,8 @@ function getDisplayTxPower(radioNet) {
 		if (isPlausibleTxPowerValue(info != null ? info.txpower : null, hwtype))
 			return info.txpower;
 
-	// mt_dbdc configures power as a percentage, not dBm.
-	if (hwtype != 'mt_dbdc' && isPlausibleTxPowerValue(cfgvalue, hwtype))
+	// mt_dbdc and rtwifi configure power as a percentage rather than dBm.
+	if (hwtype != 'mt_dbdc' && hwtype != 'rtwifi' && isPlausibleTxPowerValue(cfgvalue, hwtype))
 		return cfgvalue;
 
 	return null;
@@ -1468,7 +1468,7 @@ function isDisplayAssociated(radioNet, hwtype, mode, bssid, channel, disabled) {
 function getDisplaySignalPercent(radioNet, hwtype, is_assoc, disabled) {
 	if (disabled)
 		return -1;
-	if (isMtkWifiHwtype(hwtype))
+	if (isMtkWifiHwtype(hwtype) || (hwtype == 'rtwifi' && radioNet.getMode() == 'ap'))
 		return (radioNet.isUp() || is_assoc) ? 100 : -1;
 	if (isQcaWifiHwtype(hwtype) && radioNet.getMode() == 'ap')
 		return is_assoc ? 100 : 0;
@@ -1479,7 +1479,7 @@ function getDisplaySignalPercent(radioNet, hwtype, is_assoc, disabled) {
 }
 
 function getDisplaySignalValue(radioNet, hwtype, is_assoc) {
-	if (hwtype == 'mt_dbdc' && radioNet.getMode() == 'ap')
+	if ((hwtype == 'mt_dbdc' || hwtype == 'rtwifi') && radioNet.getMode() == 'ap')
 		return is_assoc ? getDisplayTxPower(radioNet) : null;
 	if (isQcaWifiHwtype(hwtype) && radioNet.getMode() == 'ap' && is_assoc)
 		return getDisplayTxPower(radioNet);
@@ -1488,7 +1488,7 @@ function getDisplaySignalValue(radioNet, hwtype, is_assoc) {
 }
 
 function getDisplayNoiseValue(radioNet, hwtype, is_assoc) {
-	if ((isMtkWifiHwtype(hwtype) || (isQcaWifiHwtype(hwtype) && radioNet.getMode() == 'ap')) && is_assoc)
+	if ((isMtkWifiHwtype(hwtype) || ((hwtype == 'rtwifi' || isQcaWifiHwtype(hwtype)) && radioNet.getMode() == 'ap')) && is_assoc)
 		return null;
 
 	return radioNet.getNoise();
@@ -1594,7 +1594,7 @@ function render_network_badge(radioNet) {
 		getDisplaySignalPercent(radioNet, hwtype, is_assoc, disabled),
 		getDisplaySignalValue(radioNet, hwtype, is_assoc),
 		getDisplayNoiseValue(radioNet, hwtype, is_assoc), false, radioNet.getMode(),
-		hwtype == 'mt_dbdc' && radioNet.getMode() == 'ap');
+		(hwtype == 'mt_dbdc' || hwtype == 'rtwifi') && radioNet.getMode() == 'ap');
 }
 
 function render_radio_status(radioDev, wifiNets) {
@@ -1919,7 +1919,7 @@ function render_modal_status(node, radioNet) {
 	dom.content(node.firstElementChild, render_signal_badge(
 		getDisplaySignalPercent(radioNet, hwtype, is_assoc, disabled),
 		getDisplaySignalValue(radioNet, hwtype, is_assoc), noise, true, radioNet.getMode(),
-		hwtype == 'mt_dbdc' && radioNet.getMode() == 'ap'));
+		(hwtype == 'mt_dbdc' || hwtype == 'rtwifi') && radioNet.getMode() == 'ap'));
 
 	L.itemlist(node.lastElementChild, [
 		_('Mode'),       mode,
@@ -3477,7 +3477,7 @@ return view.extend({
 				o.depends('mode', 'sta-wds');
 				o.depends('mode', 'wds');
 
-				if (!(isMtkWifiHwtype(hwtype) && ifmode == 'ap')) {
+				if (!((isMtkWifiHwtype(hwtype) || hwtype == 'rtwifi') && ifmode == 'ap')) {
 					o = ss.taboption('general', form.Value, 'bssid', _('<abbr title="Basic Service Set Identifier">BSSID</abbr>'));
 					o.datatype = 'macaddr';
 				}

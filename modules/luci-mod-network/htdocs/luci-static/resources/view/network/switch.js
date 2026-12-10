@@ -8,6 +8,38 @@
 'require form';
 'require network';
 
+/* Several GMAC netdevs may share one physical switch CPU port. */
+function switch_ports(ports) {
+	const merged = new Map();
+
+	for (const spec of Array.isArray(ports) ? ports : []) {
+		const num = Number(spec.num);
+		let port = merged.get(num);
+
+		if (!port) {
+			port = Object.assign({}, spec, { num: num, devices: [] });
+			merged.set(num, port);
+		}
+
+		port.need_tag = port.need_tag || spec.need_tag;
+		if (spec.device && !port.devices.includes(spec.device))
+			port.devices.push(spec.device);
+	}
+
+	for (const port of merged.values()) {
+		if (port.devices.length > 1) {
+			port.label = _('CPU') + ' (' + port.devices.join(' / ') + ')';
+			/* A physical port cannot identify which GMAC owns a VLAN. */
+			delete port.device;
+		}
+		else if (port.devices.length == 1) {
+			port.device = port.devices[0];
+		}
+	}
+
+	return Array.from(merged.values());
+}
+
 function parse_portvalue(section_id) {
 	const ports = L.toArray(uci.get('network', section_id, 'ports'));
 
@@ -164,6 +196,7 @@ return view.extend({
 				};
 			}
 
+			const ports = switch_ports(topology.ports);
 			const feat = topology.features;
 			const min_vid = feat.min_vid || 0;
 			const num_vlans = feat.num_vlans || 16;
@@ -207,7 +240,7 @@ return view.extend({
 				mp.depends('enable_mirror_rx', '1');
 				mp.depends('enable_mirror_tx', '1');
 
-				for (let tp of topology.ports) {
+				for (let tp of ports) {
 					sp.value(tp.num, tp.label);
 					mp.value(tp.num, tp.label);
 				}
@@ -298,12 +331,11 @@ return view.extend({
 			const port_opts = o.port_opts = [];
 
 			o.write = function(section_id, value) {
-				const topology = this.section.topology;
 				const values = [];
 
 				for (let i = 0; i < this.port_opts.length; i++) {
 					const tagging = this.port_opts[i].formvalue(section_id);
-					const portspec = Array.isArray(topology.ports) ? topology.ports[i] : null;
+					const portspec = this.port_opts[i].portspec;
 
 					if (tagging == 't')
 						values.push(this.port_opts[i].option + tagging);
@@ -339,11 +371,11 @@ return view.extend({
 
 			s.option(form.Value, 'description', _('Description'));
 
-			for (let j = 0; Array.isArray(topology.ports) && j < topology.ports.length; j++) {
-				const portspec = topology.ports[j];
+			for (const portspec of ports) {
 				const portstate = Array.isArray(topology.portstate) ? topology.portstate[portspec.num] : null;
 
 				o = s.option(form.ListValue, String(portspec.num), portspec.label);
+				o.portspec = portspec;
 				o.value('', _('off'));
 
 				if (!portspec.need_tag)
@@ -364,7 +396,7 @@ return view.extend({
 			}
 
 			port_opts.sort(function(a, b) {
-				return a.option > b.option;
+				return Number(a.option) - Number(b.option);
 			});
 		}
 
