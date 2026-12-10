@@ -4,7 +4,7 @@ local sys = api.sys
 local jsonc = api.jsonc
 local fs = api.fs
 local CACHE_PATH = api.CACHE_PATH
-local ech_domain = {}
+local ECH_DNS_TAG = "ech-dns"
 
 local local_version = api.get_app_version("sing-box"):match("[^v]+")
 local version_ge_1_14_0 = api.compare_versions(local_version, ">=", "1.14.0")
@@ -82,6 +82,40 @@ end
 local function get_log_level(s)
 	if s == "warning" then s = "warn" end
 	return s
+end
+
+local function add_ech_dns(dns, outbounds)
+	local domains, seen = {}, {}
+	for _, outbound in ipairs(outbounds) do
+		local tls = outbound.tls
+		local ech = tls and tls.ech
+		if ech and ech.enabled and not ech.config then
+			local query_name = ech.query_server_name or tls.server_name
+			if not query_name or query_name == "" then
+				query_name = outbound.server and api.datatypes.hostname(outbound.server) and outbound.server
+			end
+			if query_name then
+				if not seen[query_name] then
+					domains[#domains + 1] = query_name
+					seen[query_name] = true
+				end
+				-- sing-box can query ECH through the outbound resolver, bypassing DNS rules.
+				outbound.domain_resolver.server = ECH_DNS_TAG
+			end
+		end
+	end
+	if #domains > 0 then
+		table.insert(dns.servers, {
+			tag = ECH_DNS_TAG,
+			type = "https",
+			server = "223.5.5.5"
+		})
+		dns.rules = dns.rules or {}
+		table.insert(dns.rules, 1, {
+			domain = domains,
+			server = ECH_DNS_TAG
+		})
+	end
 end
 
 function gen_outbound(flag, node, tag, proxy_table)
@@ -268,21 +302,18 @@ function gen_outbound(flag, node, tag, proxy_table)
 						return domain
 					end
 					local ech = { enabled = true }
-					local config = node.ech_config
-					local qname = node.ech_query_server_name
-					if config and not qname then
-						qname = get_ech_domain(config)
-						if not qname and not (config:match("%-+%s*BEGIN") and config:match("%-+%s*END")) then
+					local config = api.trim(node.ech_config)
+					local qname = api.trim(node.ech_query_server_name)
+					if config ~= "" and qname == "" then
+						qname = get_ech_domain(config) or ""
+						if qname == "" and not (config:match("%-+%s*BEGIN") and config:match("%-+%s*END")) then
 							config = "-----BEGIN ECH CONFIGS-----\n" .. config:gsub("%s+", "") .. "\n-----END ECH CONFIGS-----"
 						end
 					end
-					if qname then
+					if qname ~= "" then
 						ech.query_server_name = qname
-						ech_domain[qname] = true
-					elseif config then
+					elseif config ~= "" then
 						ech.config = api.split(config:gsub("\\n", "\n"), "\n")
-					elseif node.tls_serverName and node.tls_serverName ~= "" then
-						ech_domain[node.tls_serverName] = true
 					end
 					return ech
 				end)() or nil,
@@ -324,14 +355,13 @@ function gen_outbound(flag, node, tag, proxy_table)
 
 		local v2ray_transport = nil
 
-		if node.transport == "tcp" and node.tcp_guise == "http" and (node.tcp_guise_http_host or "") ~= "" then  --模拟xray raw(tcp)传输
+		if node.transport == "tcp" and node.tcp_guise == "http" then  --模拟xray raw(tcp)传输
+			local path = node.tcp_guise_http_path
+			if type(path) == "table" then path = path[1] end
 			v2ray_transport = {
 				type = "http",
-				host = node.tcp_guise_http_host,
-				path = node.tcp_guise_http_path and (function()
-						local first = node.tcp_guise_http_path[1]
-						return (first == "" or not first) and "/" or first
-					end)() or "/",
+				host = (node.tcp_guise_http_host ~= "") and node.tcp_guise_http_host or nil,
+				path = (path and path ~= "") and path or "/",
 				headers = node.user_agent and {
 					["User-Agent"] = node.user_agent
 				} or nil,
@@ -362,16 +392,22 @@ function gen_outbound(flag, node, tag, proxy_table)
 					["User-Agent"] = node.user_agent
 				} or nil,
 			}
-			local path = api.UrlDecode(node.ws_path)
-			local path_dat = api.split(path, "?")
-			local params = {}
-			for _, v in pairs(api.split(path_dat[2], '&')) do
-				local t = api.split(v, '=')
+			local path, query = (node.ws_path or "/"):match("^(.-)%?(.*)$")
+			local params, query_params = {}, {}
+			for v in (query or ""):gmatch("[^&]+") do
+				local t = api.split(api.UrlDecode(v), '=')
 				params[t[1]] = t[2]
+				if t[1] ~= "ed" and t[1] ~= "eh" then
+					table.insert(query_params, v)
+				end
 			end
 			local ed = tonumber(params.ed)
 			if ed then
-				v2ray_transport.path = path_dat[1]
+				-- Consume early-data options while preserving the remaining query.
+				v2ray_transport.path = path
+				if #query_params > 0 then
+					v2ray_transport.path = path .. "?" .. table.concat(query_params, "&")
+				end
 				v2ray_transport.max_early_data = ed
 			end
 			v2ray_transport.early_data_header_name = params.eh or "Sec-WebSocket-Protocol"
@@ -501,6 +537,7 @@ function gen_outbound(flag, node, tag, proxy_table)
 				pre_shared_key = node.wireguard_preSharedKey,
 				reserved = node.wireguard_reserved,
 				mtu = tonumber(node.wireguard_mtu),
+				persistent_keepalive_interval = tonumber(node.wireguard_keepAlive),
 			}
 		end
 
@@ -1178,6 +1215,7 @@ function gen_config_server(node)
 		route = route
 	}
 
+	add_ech_dns(config.dns, config.outbounds)
 	for index, value in ipairs(config.outbounds) do
 		for k, v in pairs(config.outbounds[index]) do
 			if k:find("_") == 1 then
@@ -1430,22 +1468,24 @@ function gen_config(var)
 			end
 
 			local valid_nodes = {}
+			local valid_node_tags = {}
 			for i = 1, #(ut_nodes or {}) do
 				local ut_node_id = ut_nodes[i]
 				local ut_node_tag = "ut-" .. ut_node_id
-				local is_new_ut_node = true
+				local outboundTag
 				for _, outbound in ipairs(outbounds) do
 					if string.sub(outbound.tag, 1, #ut_node_tag) == ut_node_tag then
-						is_new_ut_node = false
-						valid_nodes[#valid_nodes + 1] = outbound.tag
+						outboundTag = outbound.tag
 						break
 					end
 				end
-				if is_new_ut_node then
-					local outboundTag = gen_outbound_get_tag(flag, ut_node_id, ut_node_tag, { fragment = singbox_settings.fragment == "1" or nil, record_fragment = singbox_settings.record_fragment == "1" or nil })
-					if outboundTag then
-						valid_nodes[#valid_nodes + 1] = outboundTag
-					end
+				if not outboundTag then
+					outboundTag = gen_outbound_get_tag(flag, ut_node_id, ut_node_tag, { fragment = singbox_settings.fragment == "1" or nil, record_fragment = singbox_settings.record_fragment == "1" or nil })
+				end
+				-- URLTest 组内的成员标签必须唯一，复用已有出站时也需要去重。
+				if outboundTag and not valid_node_tags[outboundTag] then
+					valid_node_tags[outboundTag] = true
+					valid_nodes[#valid_nodes + 1] = outboundTag
 				end
 			end
 			if #valid_nodes == 0 then return nil end
@@ -1692,8 +1732,21 @@ function gen_config(var)
 				local bin = api.finded_com("geoview")
 				if bin then
 					local geo_file = (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):match("^(.*)/") .. "/geosite.dat"
-					if luci.sys.call('"' .. bin .. '" -type geosite -input "' .. geo_file .. '" | grep -q "^GFW$"') == 0 then
-						domain_list = (domain_list == "") and "geosite:gfw" or domain_list .. "\ngeosite:gfw"
+					local gfw_rule
+					if sys.call('"' .. bin .. '" -type geosite -input "' .. geo_file .. '" 2>/dev/null | grep -q "^GFW$"') == 0 then
+						gfw_rule = "geosite:gfw"
+					elseif api.compare_versions(api.get_app_version("geoview"), ">=", "0.2.8") then
+						local output = GEO_VAR.TO_SRS_PATH .. "geosite-gfw.srs"
+						if not fs.access(output) then
+							fs.mkdirr(GEO_VAR.TO_SRS_PATH)
+							local cmd = string.format("%s -type geosite -action convert -input /usr/share/passwall/rules/gfwlist -list '*' -output %s -format srs",
+								api.util.shellquote(bin), api.util.shellquote(output))
+							if api.exec_call(cmd) ~= 0 then fs.unlink(output) end
+						end
+						gfw_rule = fs.access(output) and ("rule-set:local:" .. output) or nil
+					end
+					if gfw_rule then
+						domain_list = (domain_list == "") and gfw_rule or domain_list .. "\n" .. gfw_rule
 					end
 				end
 
@@ -2024,7 +2077,7 @@ function gen_config(var)
 		table.insert(dns.servers, remote_server)
 
 		fakedns_tag = "remote_fakeip"
-		if remote_dns_fake or inner_fakedns == "1" then		
+		if remote_dns_fake or inner_fakedns == "1" then
 			table.insert(dns.servers, {
 				tag = fakedns_tag,
 				type = "fakeip",
@@ -2165,7 +2218,7 @@ function gen_config(var)
 							local remote_dns_server = api.clone(remote_server)
 							remote_dns_server.tag = value.shunt_tag
 							local is_local = (remote_server.address and api.is_local_ip(remote_server.address)) or
-									 (remote_server.server and api.is_local_ip(remote_server.server))  --dns为本地ip，不走代理
+									(remote_server.server and api.is_local_ip(remote_server.server))  --dns为本地ip，不走代理
 							remote_dns_server.detour = is_local and "direct" or value.outboundTag
 							table.insert(dns.servers, remote_dns_server)
 							dns_rule.server = remote_dns_server.tag
@@ -2281,19 +2334,7 @@ function gen_config(var)
 		})
 	end
 
-	if next(ech_domain) ~= nil then
-		table.insert(dns.servers, {
-			tag = "ech-dns",
-			type = "https",
-			server = "223.5.5.5"
-		})
-		local domain = {}
-		for line, _ in pairs(ech_domain) do domain[#domain+1] = line end
-		table.insert(dns.rules, 1, {
-			domain = domain,
-			server = "ech-dns"
-		})
-	end
+	add_ech_dns(dns, outbounds)
 
 	table.insert(dns.servers, {
 		tag = "hosts",
@@ -2390,7 +2431,8 @@ function gen_config(var)
 			if not value.detour and not value.bind_interface and value.server then
 				value.detour = "direct"
 			end
-			if (value.server and not api.datatypes.hostname(value.server)) and not value.realm then
+			if value.server and not api.datatypes.hostname(value.server) and not value.realm
+				and value.domain_resolver and value.domain_resolver.server ~= ECH_DNS_TAG then
 				value.domain_resolver = nil
 			end
 			for k, v in pairs(config.outbounds[index]) do
@@ -2419,7 +2461,8 @@ function gen_config(var)
 								port = value.server_port,
 								public_key = value.peer_public_key,
 								pre_shared_key = value.pre_shared_key,
-								allowed_ips = {"0.0.0.0/0"},
+								allowed_ips = {"0.0.0.0/0", "::/0"},
+								persistent_keepalive_interval = value.persistent_keepalive_interval,
 								reserved = value.reserved
 							}
 						},

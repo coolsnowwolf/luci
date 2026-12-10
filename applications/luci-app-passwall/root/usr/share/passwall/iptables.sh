@@ -26,7 +26,8 @@ IPSET_WHITE6="psw_white6"
 IPSET_BLOCK6="psw_block6"
 
 # ASCII code for PSW1.Use whatever,just not the same.
-FWMARK="0x50535731"
+# Keep the 0x00ff0000 field clear to avoid Tailscale connmark restoration.
+FWMARK="0x50005731"
 
 ipt=$(command -v iptables-legacy || command -v iptables)
 ip6t=$(command -v ip6tables-legacy || command -v ip6tables)
@@ -99,13 +100,6 @@ add_port_rules() {
 	fi
 	for port in $range_ports; do
 		eval "$ipt_cmd --dport $port $target"
-	done
-}
-
-destroy_ipset() {
-	for i in "$@"; do
-		ipset -q -F $i
-		ipset -q -X $i
 	done
 }
 
@@ -767,7 +761,7 @@ filter_haproxy() {
 }
 
 filter_vpsip() {
-	local vps_addrs=$(uci show $CONFIG | grep -E "(\.address=|\.download_address=|\.domain_resolver_dns=|\.domain_resolver_dns_https=)" | cut -d "'" -f 2 | grep -Ev "$EXCLUDE_VPSIP")
+	local vps_addrs=$(uci show $CONFIG | grep -E "(\.address=|\.download_address=)" | cut -d "'" -f 2 | grep -Ev "$EXCLUDE_VPSIP")
 	local ipv4_addrs=$(echo "$vps_addrs" | grep -Eo "$IPv4_REGEX")
 	[ -n "$ipv4_addrs" ] && {
 		echo "$ipv4_addrs" | sed "s/^/add $IPSET_VPS /" | awk '1; END{print "COMMIT"}' | ipset -! -R
@@ -817,7 +811,7 @@ filter_node() {
 	local address=$(config_n_get "$node" address)
 	local port=$(config_n_get "$node" port)
 	local hop=$(config_n_get "$node" hysteria2_hop)
-	[ -n "$hop" ] && port="${port:+$port,}$hop" 
+	[ -n "$hop" ] && port="${port:+$port,}$hop"
 	[ -z "$address" ] && return 1
 	echo "$address" | grep -Eq "$EXCLUDE_VPSIP" && return 1
 	[ -z "$port" ] && return 1
@@ -877,8 +871,11 @@ set_tproxy_sysctl() {
 	# Disable IPv4 rp_filter for TPROXY compatibility.
 	sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1
 	sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1
+	# Tailscale may enable mark-based source validation, which conflicts with TPROXY routing.
+	sysctl -w net.ipv4.conf.all.src_valid_mark=0 >/dev/null 2>&1
+	sysctl -w net.ipv4.conf.default.src_valid_mark=0 >/dev/null 2>&1
 	local f
-	for f in /proc/sys/net/ipv4/conf/*/rp_filter; do
+	for f in /proc/sys/net/ipv4/conf/*/rp_filter /proc/sys/net/ipv4/conf/*/src_valid_mark; do
 		echo 0 > "$f" 2>/dev/null
 	done
 }
@@ -1029,16 +1026,16 @@ add_firewall_rule() {
 	[ -n "$ISP_DNS" ] && {
 		#echolog "处理 ISP DNS 例外..."
 		for ispip in $ISP_DNS; do
-			ipset -! add $IPSET_WHITE $ispip timeout 0
-			echolog "  - [$?]追加ISP IPv4 DNS到白名单：${ispip}"
+			ipset -! add $IPSET_VPS $ispip
+			echolog "  - [$?]追加ISP IPv4 DNS到ipset[$IPSET_VPS]：${ispip}"
 		done
 	}
 
 	[ -n "$ISP_DNS6" ] && {
 		#echolog "处理 ISP IPv6 DNS 例外..."
 		for ispip6 in $ISP_DNS6; do
-			ipset -! add $IPSET_WHITE6 $ispip6 timeout 0
-			echolog "  - [$?]追加ISP IPv6 DNS到白名单：${ispip6}"
+			ipset -! add $IPSET_VPS6 $ispip6
+			echolog "  - [$?]追加ISP IPv6 DNS到ipset[$IPSET_VPS6]：${ispip6}"
 		done
 	}
 
@@ -1436,26 +1433,76 @@ add_firewall_rule() {
 	echolog "防火墙规则加载完成！"
 }
 
+delete_iptables_batch() {
+	local ipt_bin="$1"
+	local rules batch
+	rules=$("${ipt_bin}-save") || return 1
+	batch=$(printf '%s\n' "$rules" | awk '
+		function emit(command) {
+			if (!changed) print table
+			changed = 1
+			print command
+		}
+		BEGIN { psw_chain = "PSW(_(OUTPUT|DIVERT|DNS|RULE))?" }
+		/^\*/ {
+			table = $1
+			chain_count = changed = 0
+			next
+		}
+		table ~ /^\*(nat|mangle)$/ && $1 ~ ("^:" psw_chain "$") && $2 == "-" {
+			chains[++chain_count] = substr($1, 2)
+		}
+		table ~ /^\*(nat|mangle)$/ && $1 == "-A" && $2 ~ /^(PREROUTING|OUTPUT)$/ {
+			if ($0 ~ (" -(j|g) " psw_chain "$") || / -m comment --comment "?(PSW|PSW_DNS|PSW_DIRECT|mangle-OUTPUT-PSW)"?( |$)/)
+				emit("-D" substr($0, 3))
+		}
+		table == "*filter" && $1 == "-A" && $2 ~ /^(FORWARD|INPUT|OUTPUT)$/ && / -m comment --comment "?PSW_REJECT"?( |$)/ {
+			emit("-D" substr($0, 3))
+		}
+		$0 == "COMMIT" {
+			# 先清空所有 PassWall 链以解除相互引用，再删除这些链。
+			for (i = 1; i <= chain_count; i++) emit("-F " chains[i])
+			for (i = 1; i <= chain_count; i++) emit("-X " chains[i])
+			if (changed) print "COMMIT"
+		}
+	') || return 1
+	[ -z "$batch" ] || printf '%s\n' "$batch" | "${ipt_bin}-restore" -w -n
+}
+
+delete_ipset_batch() {
+	local names batch
+	names=$(ipset list -name) || return 1
+
+	local sets="$IPSET_LOCAL $IPSET_LOCAL6"
+	sets="$sets $IPSET_WAN $IPSET_WAN6"
+	sets="$sets $IPSET_LAN $IPSET_LAN6"
+	sets="$sets $IPSET_VPS $IPSET_VPS6"
+	sets="$sets $IPSET_SHUNT $IPSET_SHUNT6"
+	#sets="$sets $IPSET_GFW $IPSET_GFW6"
+	#sets="$sets $IPSET_CHN $IPSET_CHN6"
+	#sets="$sets $IPSET_BLACK $IPSET_BLACK6"
+	sets="$sets $IPSET_BLOCK $IPSET_BLOCK6"
+	sets="$sets $IPSET_WHITE $IPSET_WHITE6"
+
+	batch=$(printf '%s\n' "$names" | awk -v sets="$sets" -v flush_sets="$1" '
+		BEGIN {
+			count = split(sets, names, " ")
+			for (i = 1; i <= count; i++) delete_set[names[i]] = 1
+		}
+		/^psw_[^[:space:]]+$/ && (flush_sets == 1 || $0 in delete_set || /^psw_.+_shunt6?$/) {
+			print "destroy", $0
+		}
+	') || return 1
+	[ -z "$batch" ] || printf '%s\n' "$batch" | ipset restore
+}
+
 del_firewall_rule() {
-	for ipt in "$ipt_n" "$ipt_m" "$ip6t_n" "$ip6t_m"; do
-		for chain in "PREROUTING" "OUTPUT"; do
-			for i in $(seq 1 $($ipt -nL $chain | grep -c PSW)); do
-				local index=$($ipt --line-number -nL $chain | grep PSW | head -1 | awk '{print $1}')
-				$ipt -D $chain $index 2>/dev/null
-			done
-		done
-		for chain in "PSW" "PSW_OUTPUT" "PSW_DIVERT" "PSW_DNS" "PSW_RULE"; do
-			$ipt -F $chain 2>/dev/null
-			$ipt -X $chain 2>/dev/null
-		done
-	done
-	for ipt in "$ipt_f" "$ip6t_f"; do
-		for chain in "FORWARD" "INPUT" "OUTPUT"; do
-			for i in $(seq 1 $($ipt -nL $chain | grep -c PSW_REJECT)); do
-				local index=$($ipt --line-number -nL $chain | grep PSW_REJECT | head -1 | awk '{print $1}')
-				$ipt -D $chain $index 2>/dev/null
-			done
-		done
+	local ipt_bin status=0
+	for ipt_bin in "$ipt" "$ip6t"; do
+		[ -n "$ipt_bin" ] || continue
+		if ! delete_iptables_batch "$ipt_bin" 2>/dev/null && ! delete_iptables_batch "$ipt_bin" 2>/dev/null; then
+			status=1
+		fi
 	done
 
 	ip rule del fwmark ${FWMARK} 2>/dev/null
@@ -1464,36 +1511,11 @@ del_firewall_rule() {
 	ip -6 rule del fwmark ${FWMARK} 2>/dev/null
 	ip -6 route del local ::/0 dev lo table 999 2>/dev/null
 
-	destroy_ipset $IPSET_LOCAL
-	destroy_ipset $IPSET_WAN
-	destroy_ipset $IPSET_LAN
-	destroy_ipset $IPSET_VPS
-	#destroy_ipset $IPSET_SHUNT
-	#destroy_ipset $IPSET_GFW
-	#destroy_ipset $IPSET_CHN
-	#destroy_ipset $IPSET_BLACK
-	destroy_ipset $IPSET_BLOCK
-	destroy_ipset $IPSET_WHITE
-
-	destroy_ipset $IPSET_LOCAL6
-	destroy_ipset $IPSET_WAN6
-	destroy_ipset $IPSET_LAN6
-	destroy_ipset $IPSET_VPS6
-	#destroy_ipset $IPSET_SHUNT6
-	#destroy_ipset $IPSET_GFW6
-	#destroy_ipset $IPSET_CHN6
-	#destroy_ipset $IPSET_BLACK6
-	destroy_ipset $IPSET_BLOCK6
-	destroy_ipset $IPSET_WHITE6
-
-	echolog "删除 iptables 规则完成。"
-}
-
-flush_ipset() {
-	echolog "清空 IPSet。"
-	for _name in $(ipset list | grep "Name: " | grep "psw_" | awk '{print $2}'); do
-		destroy_ipset ${_name}
-	done
+	if ! delete_ipset_batch "$1" 2>/dev/null && ! delete_ipset_batch "$1" 2>/dev/null; then
+		status=1
+	fi
+	[ "$status" = "0" ] && echolog "删除 iptables 规则完成。"
+	return "$status"
 }
 
 flush_include() {
@@ -1589,17 +1611,21 @@ start() {
 
 stop() {
 	[ -z "$(command -v echolog)" ] && . "$UTILS_PATH"
-	del_firewall_rule
-	[ $(config_n_get @global[0] flush_set_on_reboot "0") = "1" ] || [ $(config_n_get @global[0] flush_set "0") = "1" ] && {
+	local flush_sets=0
+	if [ "$(config_n_get @global[0] flush_set_on_reboot 0)" = "1" ] || [ "$(config_n_get @global[0] flush_set 0)" = "1" ]; then
+		flush_sets=1
+	fi
+	if del_firewall_rule "$flush_sets" && [ "$flush_sets" = "1" ]; then
+		echolog "清空 IPSet。"
 		uci -q delete ${CONFIG}.@global[0].flush_set
 		uci -q commit ${CONFIG}
-		flush_ipset
 		rm -rf $TMP_PATH2/singbox*
 		rm -rf $TMP_PATH2/dnsmasq*
 		rm -rf $TMP_PATH2/geo_output
+		rm -rf $TMP_PATH2/geodata
 		rm -rf $TMP_PATH2/user_rules
-	}
-	flush_include
+	fi
+	flush_include 2>/dev/null || :
 }
 
 arg1=$1

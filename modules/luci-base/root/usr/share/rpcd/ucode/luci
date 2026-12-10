@@ -13,14 +13,39 @@ import { connect } from 'ubus';
 
 import timezones from 'luci.zoneinfo';
 
+// Cache board identity when rpcd loads this provider, not on every poll.
+const sr1010_build = trim(readfile('/tmp/sysinfo/board_name') || '') == 'zte,zx279133-sr1010' &&
+	match(readfile('/etc/openwrt_release') || '', /DISTRIB_TARGET=['"]zte\/zx279133['"]/) != null;
+
+function cpu_usage_result(cpuusage) {
+	let result = { cpuusage };
+	if (sr1010_build) {
+		// One fixed-size kernel summary; never enumerate flows or Conntrack.
+		const summary = readfile('/proc/net/nf_flowtable_summary') || '';
+		const hw = match(summary, /(^|[ \t])hw=([0-9]+)([ \t\r\n]|$)/);
+		const sw = match(summary, /(^|[ \t])sw=([0-9]+)([ \t\r\n]|$)/);
+		result.flows = { hw: hw ? +hw[2] : 0, sw: sw ? +sw[2] : 0 };
+	}
+	return result;
+}
+
 
 function shellquote(s) {
 	return `'${replace(s, "'", "'\\''")}'`;
 }
 
-function has_supported_hw_offloading_target(target) {
+function has_supported_hw_offloading_target(target, board) {
+	if (target == 'zte/zx279133' && board == 'zte,zx279133-sr1010')
+		return access('/sys/module/npu') == true &&
+			access('/sys/module/fnoffload') == true &&
+			length(glob('/sys/bus/platform/drivers/zx279133-eth/*/driver')) > 0;
+
+	if (target == 'ipq40xx/generic')
+		return access('/sys/module/qca_ssdk') == true &&
+			access('/sys/module/essedma') == true;
+
 	return type(target) == 'string' &&
-		match(target, /^(ramips\/mt7621|mediatek\/mt76..|mediatek\/filogic)$/) != null;
+		match(target, /^(ramips\/mt7621|mediatek\/mt76..|mediatek\/filogic|airoha\/an758[0-9])$/) != null;
 }
 
 function callPackageVersionCheck(pkg) {
@@ -234,7 +259,10 @@ const methods = {
 			const has_nft_flowoffload = access('/sys/module/nft_flow_offload/refcnt') == true;
 			const ubus = connect();
 			const sysboard = ubus ? ubus.call('system', 'board') : null;
-			const has_hw_offloading = has_supported_hw_offloading_target(sysboard?.release?.target) &&
+			const has_mt7621_vendor_hnat = sysboard?.release?.target == 'ramips/mt7621' &&
+				access('/sys/module/mtkhnat') == true;
+			const has_hw_offloading = !has_mt7621_vendor_hnat &&
+				has_supported_hw_offloading_target(sysboard?.release?.target, sysboard?.board_name) &&
 				((has_fw3 && has_ipt_flowoffload) || (has_fw4 && has_nft_flowoffload));
 
 			if (ubus)
@@ -248,6 +276,8 @@ const methods = {
 				mii_tool:   access('/usr/sbin/mii-tool'),
 				offloading: (has_fw3 && has_ipt_flowoffload) || (has_fw4 && has_nft_flowoffload),
 				offloading_hw: has_hw_offloading,
+				zte_npu: sysboard?.release?.target == 'zte/zx279133' &&
+					sysboard?.board_name == 'zte,zx279133-sr1010',
 				fullcone:   access('/sys/module/xt_FULLCONENAT/refcnt') == true || access('/sys/module/nft_fullcone/refcnt') == true,
 				br2684ctl:  access('/usr/sbin/br2684ctl') == true,
 				swconfig:   access('/sbin/swconfig') == true,
@@ -377,7 +407,7 @@ const methods = {
 						is_port_attr = true;
 					}
 					else if (match(line, /cpu @/)) {
-						result.switch_title = match(line, /^switch[0-9]+: \w+\((.+)\)/)?.[1];
+						result.switch_title = match(line, /^switch[0-9]+: \w+\(([^)]+)\)/)?.[1];
 						result.num_vlans    = match(line, /vlans: ([0-9]+)/)?.[1] ?? 16;
 						result.min_vid      = 1;
 					}
@@ -416,14 +446,16 @@ const methods = {
 	},
 
 	getSwconfigPortState: {
-		args: { switch: 'switch0' },
+		args: { switch: 'switch0', linkonly: false },
 		call: function(request) {
-			const swc = popen(`swconfig dev ${shellquote(request.args.switch)} show 2>/dev/null`);
+			// Avoid scanning thousands of VLAN slots for a port status poll.
+			const command = request.args.linkonly ? 'showlinks' : 'showports';
+			const swc = popen(`swconfig dev ${shellquote(request.args.switch)} ${command} 2>/dev/null || swconfig dev ${shellquote(request.args.switch)} show 2>/dev/null`);
 
 			if (swc) {
 				let ports = [], port;
 
-				for (let line = swc.read('line'); length(line); line = swc.read('line')) {
+				for (let line in split(swc.read('all') || '', '\n')) {
 					if (match(line, /^VLAN [0-9]+:/) && length(ports))
 						break;
 
@@ -450,6 +482,21 @@ const methods = {
 					if (port) {
 						let m;
 
+						// Most MIB lines are irrelevant to the port overview.
+						if ((m = match(line, /^\s*(RxGoodByte|RxByte|TxByte|RxUniCast|RxUni|RxMulti|RxBroad|TxUniCast|TxUni|TxMulti|TxBroad)\s*:\s*([0-9]+)/)) != null) {
+							if (m[1] == 'RxGoodByte' || m[1] == 'RxByte')
+								port.rx_bytes = +m[2];
+							else if (m[1] == 'TxByte')
+								port.tx_bytes = +m[2];
+							else if (substr(m[1], 0, 2) == 'Rx')
+								port.rx_packets += +m[2];
+							else
+								port.tx_packets += +m[2];
+							continue;
+						}
+						if (!match(line, /(link|status|speed):| Mbps|duplex|auto-negotiate/))
+							continue;
+
 						if (match(line, /full[ -]duplex/))
 							port.duplex = true;
 
@@ -474,17 +521,6 @@ const methods = {
 						if (match(line, /link:.*txflow/))
 							port.txflow = true;
 
-						if ((m = match(line, /^\s*RxGoodByte\s*:\s*([0-9]+)/)) != null)
-							port.rx_bytes = +m[1];
-
-						if ((m = match(line, /^\s*TxByte\s*:\s*([0-9]+)/)) != null)
-							port.tx_bytes = +m[1];
-
-						if ((m = match(line, /^\s*Rx(UniCast|Multi|Broad)\s*:\s*([0-9]+)/)) != null)
-							port.rx_packets += +m[2];
-
-						if ((m = match(line, /^\s*Tx(UniCast|Multi|Broad)\s*:\s*([0-9]+)/)) != null)
-							port.tx_packets += +m[2];
 					}
 				}
 
@@ -571,7 +607,8 @@ const methods = {
 	},
 
 	getMountPoints: {
-		call: function() {
+		args: { root_only: false },
+		call: function(request) {
 			const fd = open('/proc/mounts', 'r');
 
 			if (fd) {
@@ -581,6 +618,11 @@ const methods = {
 					const m = split(line, ' ');
 					const device = replace(m[0], /\\([0-9][0-9][0-9])/g, (m, n) => chr(int(n, 8)));
 					const mount  = replace(m[1], /\\([0-9][0-9][0-9])/g, (m, n) => chr(int(n, 8)));
+					// The overview only needs root storage. Avoid waking disks or
+					// scanning FAT free space on unrelated mounts during first login.
+					if (request.args.root_only && mount != '/' && mount != '/overlay')
+						continue;
+
 					const stat = statvfs(mount);
 
 					if (stat?.blocks > 0) {
@@ -755,18 +797,18 @@ const methods = {
 					fd.close();
 
 					if (length(cpuusage))
-						return { cpuusage };
+						return cpu_usage_result(cpuusage);
 				}
 			}
 
 			const fd = popen('top -n1 | awk \'/^CPU/ {printf("%d%", 100 - $8)}\'');
 			if (!fd)
-				return { cpuusage: error() };
+				return cpu_usage_result(error());
 
 			let cpuusage = trim(fd.read('all')) || '?';
 			fd.close();
 
-			return { cpuusage };
+			return cpu_usage_result(cpuusage);
 		}
 	},
 

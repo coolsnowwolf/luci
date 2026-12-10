@@ -13,7 +13,8 @@ IPSET_DIRECT6="psw2_direct6"
 IPSET_VPS6="psw2_vps6"
 IPSET_WAN6="psw2_wan6"
 
-FWMARK="0x50535732"
+# Keep the 0x00ff0000 field clear to avoid Tailscale connmark restoration.
+FWMARK="0x50005732"
 
 ipt=$(command -v iptables-legacy || command -v iptables)
 ip6t=$(command -v ip6tables-legacy || command -v ip6tables)
@@ -81,13 +82,6 @@ add_port_rules() {
 	fi
 	for port in $range_ports; do
 		eval "$ipt_cmd --dport $port $target"
-	done
-}
-
-destroy_ipset() {
-	for i in "$@"; do
-		ipset -q -F $i
-		ipset -q -X $i
 	done
 }
 
@@ -291,7 +285,7 @@ load_acl() {
 			}
 
 			local comment_l="$(i18n "Local")"
-			
+
 			if [ -n "$node" ] && ([ -z "$no_tcp_local_proxy" ] || [ -z "$no_udp_local_proxy" ]); then
 				[ -n "$dns_redirect_port" ] && {
 					#$ipt_m -A PSW2_OUTPUT $(comment "${comment_l}") -p udp --dport 53 -j ACCEPT
@@ -390,7 +384,7 @@ load_acl() {
 
 			$ipt_m -I OUTPUT $(comment "mangle-OUTPUT-PSW2") -o lo -j RETURN
 			insert_rule_before "$ipt_m" "OUTPUT" "mwan3" "$(comment mangle-OUTPUT-PSW2) -m mark --mark ${FWMARK} -j RETURN"
-			
+
 			$ip6t_m -I OUTPUT $(comment "mangle-OUTPUT-PSW2") -o lo -j RETURN
 			insert_rule_before "$ip6t_m" "OUTPUT" "mwan3" "$(comment mangle-OUTPUT-PSW2) -m mark --mark ${FWMARK} -j RETURN"
 
@@ -463,7 +457,7 @@ load_acl() {
 						log 2 "${msg}$(i18n "not proxy all %s" "TCP")"
 					fi
 				}
-				
+
 				[ -n "$udp_no_redir_ports" ] && {
 					if ! has_1_65535 "$udp_no_redir_ports"; then
 						[ "$_ipv4" != "1" ] && add_port_rules "$ip6t_m -A PSW2 $(comment "$remarks") ${_ipt_source} -p udp" $udp_no_redir_ports "-j RETURN" 2>/dev/null
@@ -475,7 +469,7 @@ load_acl() {
 						log 2 "${msg}$(i18n "not proxy all %s" "UDP")"
 					fi
 				}
-				
+
 				if ([ -z "$no_tcp_proxy" ] || [ -z "$no_udp_proxy" ]) && [ -n "$dns_redirect_port" ]; then
 					$ipt_m -A PSW2 $(comment "$remarks") -p udp ${_ipt_source} --dport 53 -j ACCEPT
 					$ipt_m -A PSW2 $(comment "$remarks") -p tcp ${_ipt_source} --dport 53 -j ACCEPT
@@ -508,7 +502,7 @@ load_acl() {
 						add_shunt_t_rule "${shunt_list4}" "$ipt_n -A PSW2 $(comment "$remarks") -p icmp ${_ipt_source}" "$(REDIRECT)"
 						$ipt_n -A PSW2 $(comment "$remarks") -p icmp ${_ipt_source} $(REDIRECT)
 					}
-					
+
 					[ "$accept_icmpv6" = "1" ] && [ "$PROXY_IPV6" == "1" ] && {
 						$ip6t_n -A PSW2 $(comment "$remarks") -p ipv6-icmp ${_ipt_source} -d $FAKE_IP_6 $(REDIRECT) 2>/dev/null
 						add_shunt_t_rule "${shunt_list6}" "$ip6t_n -A PSW2 $(comment "$remarks") -p ipv6-icmp ${_ipt_source}" "$(REDIRECT)" 2>/dev/null
@@ -648,14 +642,28 @@ update_wan_sets() {
 	) 9>"${LOCK_PATH}/${CONFIG}_update_wan_sets.lock"
 }
 
+set_tproxy_sysctl() {
+	# Disable IPv4 rp_filter for TPROXY compatibility.
+	sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1
+	sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1
+	# Tailscale may enable mark-based source validation, which conflicts with TPROXY routing.
+	sysctl -w net.ipv4.conf.all.src_valid_mark=0 >/dev/null 2>&1
+	sysctl -w net.ipv4.conf.default.src_valid_mark=0 >/dev/null 2>&1
+	local f
+	for f in /proc/sys/net/ipv4/conf/*/rp_filter /proc/sys/net/ipv4/conf/*/src_valid_mark; do
+		echo 0 > "$f" 2>/dev/null
+	done
+}
+
 add_firewall_rule() {
 	log_i18n 0 "Starting to load %s firewall rules..." "iptables"
-	
+	set_tproxy_sysctl
+
 	ipset -! create $IPSET_LOCAL nethash maxelem 1048576
 	ipset -! create $IPSET_DIRECT nethash maxelem 1048576
 	ipset -! create $IPSET_VPS iphash maxelem 1048576
 	ipset -! create $IPSET_WAN nethash maxelem 1048576
-	
+
 	ipset -! create $IPSET_LOCAL6 nethash family inet6 maxelem 1048576
 	ipset -! create $IPSET_DIRECT6 nethash family inet6 maxelem 1048576
 	ipset -! create $IPSET_VPS6 iphash family inet6 maxelem 1048576
@@ -734,7 +742,7 @@ add_firewall_rule() {
 	$ipt_n -N PSW2
 	$ipt_n -A PSW2 $(dst $IPSET_VPS) -j RETURN
 	$ipt_n -A PSW2 $(comment "WAN_IP_RETURN") $(dst $IPSET_WAN) -j RETURN
-	
+
 	[ "$accept_icmp" = "1" ] && insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "$(dst $IPSET_DIRECT !) -p icmp -j PSW2"
 	[ -z "${is_tproxy}" ] && insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "$(dst $IPSET_DIRECT !) -p tcp -j PSW2"
 
@@ -784,7 +792,7 @@ add_firewall_rule() {
 		$ip6t_n -A PSW2_OUTPUT $(dst $IPSET_VPS6) -j RETURN
 		$ip6t_n -A PSW2_OUTPUT -m mark --mark 0xff/0xff -j RETURN
 	}
-	
+
 	$ip6t_n -N PSW2_DNS
 	if [ $(config_n_get @global[0] dns_redirect "1") = "0" ]; then
 		#Only hijack when dest address is local IP
@@ -851,21 +859,61 @@ add_firewall_rule() {
 		done
 	}
 
+	local direct_ipt
+	for direct_ipt in "$ipt_n" "$ipt_m" "$ip6t_n" "$ip6t_m"; do
+		$direct_ipt -I OUTPUT $(comment "PSW2_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
+	done
+
 	log_i18n 0 "%s firewall rules load complete!" "iptables"
 }
 
+delete_iptables_batch() {
+	local ipt_bin="$1"
+	local rules batch
+	rules=$("${ipt_bin}-save") || return 1
+	batch=$(printf '%s\n' "$rules" | awk '
+		function emit(command) {
+			if (!changed) print table
+			changed = 1
+			print command
+		}
+		BEGIN { psw_chain = "PSW2(_(OUTPUT|DNS|RULE))?" }
+		/^\*/ {
+			table = $1
+			chain_count = changed = 0
+			next
+		}
+		table ~ /^\*(nat|mangle)$/ && $1 ~ ("^:" psw_chain "$") && $2 == "-" {
+			chains[++chain_count] = substr($1, 2)
+		}
+		table ~ /^\*(nat|mangle)$/ && $1 == "-A" && $2 ~ /^(PREROUTING|OUTPUT)$/ {
+			if ($0 ~ (" -(j|g) " psw_chain "$") || / -m comment --comment "?(PSW2|PSW2_DNS|PSW2_DIRECT|mangle-OUTPUT-PSW2)"?( |$)/)
+				emit("-D" substr($0, 3))
+		}
+		$0 == "COMMIT" {
+			# Flush all PassWall2 chains before deleting any of them to remove references between chains.
+			for (i = 1; i <= chain_count; i++) emit("-F " chains[i])
+			for (i = 1; i <= chain_count; i++) emit("-X " chains[i])
+			if (changed) print "COMMIT"
+		}
+	') || return 1
+	[ -z "$batch" ] || printf '%s\n' "$batch" | "${ipt_bin}-restore" -w -n
+}
+
+delete_ipset_batch() {
+	local names batch
+	names=$(ipset list -name) || return 1
+	batch=$(printf '%s\n' "$names" | awk '/^psw2_[^[:space:]]+$/ { print "destroy", $0 }') || return 1
+	[ -z "$batch" ] || printf '%s\n' "$batch" | ipset restore
+}
+
 del_firewall_rule() {
-	for ipt in "$ipt_n" "$ipt_m" "$ip6t_n" "$ip6t_m"; do
-		for chain in "PREROUTING" "OUTPUT"; do
-			for i in $(seq 1 $($ipt -nL $chain | grep -c PSW2)); do
-				local index=$($ipt --line-number -nL $chain | grep PSW2 | head -1 | awk '{print $1}')
-				$ipt -D $chain $index 2>/dev/null
-			done
-		done
-		for chain in "PSW2" "PSW2_OUTPUT" "PSW2_DNS" "PSW2_RULE"; do
-			$ipt -F $chain 2>/dev/null
-			$ipt -X $chain 2>/dev/null
-		done
+	local ipt_bin status=0
+	for ipt_bin in "$ipt" "$ip6t"; do
+		[ -n "$ipt_bin" ] || continue
+		if ! delete_iptables_batch "$ipt_bin" 2>/dev/null && ! delete_iptables_batch "$ipt_bin" 2>/dev/null; then
+			status=1
+		fi
 	done
 
 	ip rule del fwmark ${FWMARK} 2>/dev/null
@@ -874,14 +922,11 @@ del_firewall_rule() {
 	ip -6 rule del fwmark ${FWMARK} 2>/dev/null
 	ip -6 route del local ::/0 dev lo table 999 2>/dev/null
 
-	log_i18n 0 "Delete %s rules is complete." "iptables"
-}
-
-flush_ipset() {
-	log_i18n 0 "Clear %s." "IPSet"
-	for _name in $(ipset list | grep "Name: " | grep "psw2_" | awk '{print $2}'); do
-		destroy_ipset ${_name}
-	done
+	if [ "$1" = "1" ] && ! delete_ipset_batch 2>/dev/null && ! delete_ipset_batch 2>/dev/null; then
+		status=1
+	fi
+	[ "$status" = "0" ] && log_i18n 0 "Delete %s rules is complete." "iptables"
+	return "$status"
 }
 
 flush_include() {
@@ -896,7 +941,7 @@ gen_include() {
 		[ -z "${_ipt}" ] && return
 
 		echo "*$2"
-		${_ipt}-save -t $2 | grep "PSW2" | grep -v "\-j PSW2$" | sed -e "s/^-A \(OUTPUT\|PREROUTING\)/-I \1 1/"
+		${_ipt}-save -t $2 | grep "PSW2" | grep -v "PSW2_DIRECT" | grep -v "\-j PSW2$" | sed -e "s/^-A \(OUTPUT\|PREROUTING\)/-I \1 1/"
 		echo 'COMMIT'
 	}
 	local __ipt=""
@@ -908,6 +953,8 @@ gen_include() {
 			$(extract_rules 4 nat)
 			$(extract_rules 4 mangle)
 			EOT
+			$ipt_n -I OUTPUT $(comment "PSW2_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
+			$ipt_m -I OUTPUT $(comment "PSW2_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
 
 			[ "$accept_icmp" = "1" ] && \$(${MY_PATH} insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "$(dst $IPSET_DIRECT !) -p icmp -j PSW2")
 			[ -z "${is_tproxy}" ] && \$(${MY_PATH} insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "$(dst $IPSET_DIRECT !) -p tcp -j PSW2")
@@ -925,6 +972,8 @@ gen_include() {
 			$(extract_rules 6 nat)
 			$(extract_rules 6 mangle)
 			EOT
+			$ip6t_n -I OUTPUT $(comment "PSW2_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
+			$ip6t_m -I OUTPUT $(comment "PSW2_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
 
 			[ "$accept_icmpv6" = "1" ] && $ip6t_n -A PREROUTING $(dst $IPSET_DIRECT6 !) -p ipv6-icmp -j PSW2
 
@@ -936,7 +985,7 @@ gen_include() {
 		${__ipt}
 
 		${__ip6t}
-		
+
 		return 0
 	EOF
 	return 0
@@ -958,15 +1007,18 @@ start() {
 
 stop() {
 	[ -z "$(command -v log_i18n)" ] && . "$UTILS_PATH"
-	del_firewall_rule
-	[ $(config_n_get @global[0] flush_set "0") = "1" ] && {
+	local flush_sets=0
+	if [ "$(config_n_get @global[0] flush_set 0)" = "1" ]; then
+		flush_sets=1
+	fi
+	if del_firewall_rule "$flush_sets" && [ "$flush_sets" = "1" ]; then
+		log_i18n 0 "Clear %s." "IPSet"
 		uci -q delete ${CONFIG}.@global[0].flush_set
 		uci -q commit ${CONFIG}
-		flush_ipset
 		rm -rf $TMP_PATH2/singbox*
 		rm -rf $TMP_PATH2/geo_output
-	}
-	flush_include
+	fi
+	flush_include 2>/dev/null || :
 }
 
 arg1=$1

@@ -63,15 +63,8 @@ function stretch()
 	if not _flag and dnsmasq_noresolv == "1" then
 		api.uci_del("dhcp", "@dnsmasq[0]", "noresolv")
 		local RESOLVFILE = "/tmp/resolv.conf.d/resolv.conf.auto"
-		local file = io.open(RESOLVFILE, "r")
-		if not file then
+		if (fs.stat(RESOLVFILE, "size") or 0) == 0 then
 			RESOLVFILE = "/tmp/resolv.conf.auto"
-		else
-			local size = file:seek("end")
-			file:close()
-			if size == 0 then
-				RESOLVFILE = "/tmp/resolv.conf.auto"
-			end
 		end
 		api.uci_set("dhcp", "@dnsmasq[0]", "resolvfile", RESOLVFILE)
 		api.uci_save(nil, "dhcp", true)
@@ -103,10 +96,14 @@ function logic_restart(var)
 			api.uci_set("dhcp", "@dnsmasq[0]", "server", dns_table)
 			api.uci_save(nil, "dhcp", true)
 		end
-		sys.call("/etc/init.d/dnsmasq restart >/dev/null 2>&1")
+	end
+	local status = sys.call("/etc/init.d/dnsmasq restart >/dev/null 2>&1")
+	if DEFAULT_DNS then
 		restore_servers()
-	else
-		sys.call("/etc/init.d/dnsmasq restart >/dev/null 2>&1")
+	end
+	-- 把失败交给启动流程，让它通过停服恢复系统 DNS。
+	if status ~= 0 then
+		os.exit(1)
 	end
 	if LOG == "1" then
 		api.log("重启 dnsmasq 服务")
@@ -334,7 +331,7 @@ function add_rule(var)
 	end
 
 	local function get_dns_config_key()
-		local address_md5 = api.md5_string(sys.exec([[uci show passwall | grep -E '\.(address|download_address|domain_resolver_dns|domain_resolver_dns_https)=' | cut -d "'" -f 2 | sort -u]]))
+		local address_md5 = api.md5_string(sys.exec([[uci show passwall | grep -E '\.(address|download_address)=' | cut -d "'" -f 2 | sort -u]]))
 		local new_rules = sys.exec([[
 		for f in \
 			/usr/share/passwall/rules/chnlist \
@@ -462,10 +459,6 @@ function add_rule(var)
 				api.uci_foreach_c("nodes", function(t)
 					process_address(t.address)
 					process_address(t.download_address)
-					local dns, _ = api.get_domain_port_from_url(t.domain_resolver_dns or t.domain_resolver_dns_https or "")
-					if dns and dns ~= "" then
-						process_address(dns)
-					end
 				end)
 				log(string.format("  - 节点列表中的域名(vpslist)：%s", fwd_dns or "默认"))
 			end
@@ -721,7 +714,9 @@ function add_rule(var)
 						end
 					end
 
-					log(string.format("  - Sing-Box/Xray分流规则(%s)：%s", s.remarks, fwd_dns or "默认"))
+					if _node_id ~= "_direct" and _node_id ~= "_blackhole" then
+						log(string.format("  - Sing-Box/Xray分流规则(%s)：%s", s.remarks, fwd_dns or "默认"))
+					end
 				end
 			end)
 		elseif only_global == 1 and NO_PROXY_IPV6 == "1" then
@@ -770,7 +765,7 @@ function add_rule(var)
 			server_out:close()
 			ipset_out:close()
 		end
-		
+
 		if not GEO_SUCCESS then new_text = "" end
 		local f_out = io.open(CACHE_TEXT_FILE, "a")
 		f_out:write(new_text)

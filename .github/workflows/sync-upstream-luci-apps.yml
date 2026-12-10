@@ -75,6 +75,32 @@ jobs:
           sync_app "coolsnowwolf/homeproxy" "lean" \
             "." "applications/luci-app-homeproxy"
 
+          openclash_config='applications/luci-app-openclash/root/etc/config/openclash'
+          if [[ -f "$openclash_config" ]]; then
+            awk -v section="config openclash 'config'" -v option="\toption china_ip_route '1'" '
+              /^config[[:space:]]/ { in_config = ($0 == section) }
+              in_config && /^[[:space:]]*option[[:space:]]+china_ip_route[[:space:]]/ { next }
+              { print }
+              $0 == section { print option; found = 1 }
+              END { if (!found) exit 1 }
+            ' "$openclash_config" > "$work_dir/openclash.config"
+            cat "$work_dir/openclash.config" > "$openclash_config"
+          fi
+
+      - name: Restore local Nikki version cache patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file=.github/patches/luci-app-nikki-version-cache.patch
+          if git apply --check "$patch_file"; then
+            git apply "$patch_file"
+          elif git apply --reverse --check "$patch_file"; then
+            echo 'Nikki version cache patch already applied.'
+          else
+            echo '::error::Nikki cache patch needs rebasing; refusing to publish.'
+            exit 1
+          fi
+
       - name: Commit and push changes
         env:
           TARGET_BRANCH: ${{ github.ref_name }}

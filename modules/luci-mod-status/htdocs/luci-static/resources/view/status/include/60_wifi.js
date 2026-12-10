@@ -9,6 +9,7 @@
 
 const callIwinfoAssoclistCompat = rpc.declare({
 	object: 'iwinfo',
+	nobatch: true,
 	method: 'assoclist',
 	params: [ 'device' ],
 	expect: { results: [] }
@@ -16,6 +17,7 @@ const callIwinfoAssoclistCompat = rpc.declare({
 
 const callIwinfoInfoCompat = rpc.declare({
 	object: 'iwinfo',
+	nobatch: true,
 	method: 'info',
 	params: [ 'device' ],
 	expect: {}
@@ -23,12 +25,38 @@ const callIwinfoInfoCompat = rpc.declare({
 
 const callIwinfoDevices = rpc.declare({
 	object: 'iwinfo',
+	nobatch: true,
 	method: 'devices',
 	expect: { devices: [] }
 });
 
+const mtDbdcTypes = ['mt_dbdc', 'mtdbdc'];
+
 function isQcaWifiHwtype(hwtype) {
 	return (hwtype == 'qcawifi' || hwtype == 'qcawificfg80211');
+}
+
+function isConfigWifiHwtype(hwtype) {
+	return isQcaWifiHwtype(hwtype) || ['mtwifi', 'ralink', ...mtDbdcTypes].includes(hwtype);
+}
+
+function getConfiguredIfname(iface) {
+	const hwtype = uci.get('wireless', iface.device, 'type');
+	if (mtDbdcTypes.includes(hwtype) && runtimeIfnames[iface['.name']])
+		return runtimeIfnames[iface['.name']];
+	if (iface.ifname)
+		return iface.ifname;
+	if (isQcaWifiHwtype(hwtype))
+		return getQcaFallbackIfname(iface.device, iface['.name']);
+	// Only use real VIF names, never invent a primary interface for a VAP.
+	if (isConfigWifiHwtype(hwtype) && /^(ra[xiyez]?|apcli[xiyez]?)\d+$/.test(iface['.name']))
+		return iface['.name'];
+	return null;
+}
+
+function useConfiguredWifi() {
+	const radios = uci.sections('wireless', 'wifi-device');
+	return radios.length > 0 && radios.every((radio) => isConfigWifiHwtype(radio.type));
 }
 
 function pushUnique(list, value) {
@@ -36,7 +64,12 @@ function pushUnique(list, value) {
 		list.push(value);
 }
 
+let runtimeIfnames = Object.create(null);
+
 function getQcaFallbackIfname(device, section) {
+	if (Object.prototype.hasOwnProperty.call(runtimeIfnames, section))
+		return runtimeIfnames[section];
+
 	if (/^ath\d+$/.test(String(section || '')))
 		return section;
 
@@ -60,11 +93,12 @@ function getResolvedIwinfoDeviceName(net, deviceLookup) {
 	const ifname = net.getIfname();
 	const section = net.getName();
 	const device = net.getWifiDeviceName();
-	const fallback = getQcaFallbackIfname(device, section);
+	const hwtype = uci.get('wireless', device, 'type');
+	const runtimeIfname = mtDbdcTypes.includes(hwtype) ? runtimeIfnames[section] : null;
+	const fallback = isQcaWifiHwtype(hwtype) ? getQcaFallbackIfname(device, section) : null;
 	const configuredIfname = uci.get('wireless', section, 'ifname');
-	const isQca = isQcaWifiHwtype(uci.get('wireless', device, 'type'));
 
-	for (const candidate of [ configuredIfname, ifname, section, fallback, isQca ? null : device ])
+	for (const candidate of [ runtimeIfname, configuredIfname, ifname, section, fallback, isConfigWifiHwtype(hwtype) ? null : device ])
 		if (candidate && deviceLookup[candidate])
 			return candidate;
 
@@ -95,22 +129,24 @@ function buildIwinfoResolver(radios, networks, devices) {
 		const ifname = net.getIfname();
 		const section = net.getName();
 		const device = net.getWifiDeviceName();
-		const fallback = getQcaFallbackIfname(device, section);
+		const hwtype = uci.get('wireless', device, 'type');
+		const fallback = isQcaWifiHwtype(hwtype) ? getQcaFallbackIfname(device, section) : null;
+		const mainIfname = mtDbdcTypes.includes(hwtype) ? uci.get('wireless', device, 'main_ifname') : null;
 
-		if (target && radioTargets[device] == null)
+		if (target && (radioTargets[device] == null || (mainIfname && target == mainIfname + '0')))
 			radioTargets[device] = target;
 
 		registerTarget(target);
 		registerAlias(ifname, target);
 		registerAlias(section, target);
 		registerAlias(fallback, target);
-		registerAlias(device, target);
 	});
 
 	radios.forEach((radio) => {
 		const name = radio.getName();
+		registerAlias(name, radioTargets[name]);
 		if (uci.get('wireless', name, 'disabled') == '1' ||
-		    isQcaWifiHwtype(uci.get('wireless', name, 'type')))
+		    isConfigWifiHwtype(uci.get('wireless', name, 'type')))
 			return;
 
 		const target = radioTargets[name] || (deviceLookup[name] ? name : null);
@@ -137,10 +173,13 @@ function getRadioDisplayType(radio, iwinfoInfoMap) {
 	const hwname = info?.hardware?.name;
 	let name = radio.getI18n().replace(/^Generic | Wireless Controller .+$/g, '');
 
-	if (hwname && hwname != 'Generic Atheros')
-		name = hwname;
+	if (hwname && !/^Generic(?:\s|$)/i.test(hwname))
+		name = hwname + (info.hwmodes_text ? ' 802.11' + info.hwmodes_text : '');
 
-	if (name && !/^unknown$/i.test(name) && !/^802\.11unknown$/i.test(name))
+	if (isQcaWifiHwtype(hwtype))
+		name = name.replace(/^Atheros(?=\s|$)/, 'Qualcomm Atheros');
+
+	if (name && !/^(?:Generic(?:\s|$)|MAC80211(?:\s|$)|unknown$|802\.11unknown$)/i.test(name))
 		return name;
 
 	if (isQcaWifiHwtype(hwtype)) {
@@ -217,9 +256,12 @@ function getDisplayEncryption(net) {
 }
 
 function getDisplayBSSID(net) {
-	const bssid = uci.get('wireless', net.getName(), 'macaddr') ||
-		uci.get('wireless', net.getWifiDeviceName(), 'macaddr') ||
-		net.getBSSID() || net.getActiveBSSID();
+	const hwtype = uci.get('wireless', net.getWifiDeviceName(), 'type');
+	if (mtDbdcTypes.includes(hwtype) && net.getActiveMode() == 'Client' && net.assoclist?.length == 1 && net.assoclist[0].mac)
+		return net.assoclist[0].mac.toUpperCase();
+
+	const bssid = net.getActiveBSSID() || net.getBSSID() ||
+		uci.get('wireless', net.getName(), 'macaddr');
 
 	if (bssid && bssid != '00:00:00:00:00:00')
 		return String(bssid).toUpperCase();
@@ -286,7 +328,7 @@ function normalizeIwinfoBitRate(rate) {
 	if (isNaN(rate) || rate <= 0)
 		return null;
 
-	return (rate > 100000) ? (rate / 1000) : rate;
+	return rate / 1000;
 }
 
 function getIwinfoInfoCandidates(net) {
@@ -613,22 +655,22 @@ return baseclass.extend({
 	}),
 
 	loadIwinfoResolver(radios, networks) {
-		// Query enabled QCA VAPs only: probing a bare wifiN may create a
-		// temporary VAP and block rpcd while the disabled radio starts up.
-		const configuredRadios = uci.sections('wireless', 'wifi-device');
-		const configOnly = configuredRadios.length > 0 &&
-			configuredRadios.every((radio) => isQcaWifiHwtype(radio.type));
-		const configuredDevices = [];
+		// Vendor radios are queried through configured VIFs, not global probes.
+		return network.getWifiRuntimeIfnames(['qcawifi', 'qcawificfg80211', ...mtDbdcTypes]).then((names) => {
+			runtimeIfnames = names;
+			const configOnly = useConfiguredWifi();
+			const configuredDevices = [];
 
-		for (const iface of uci.sections('wireless', 'wifi-iface')) {
-			if (iface.disabled == '1' || uci.get('wireless', iface.device, 'disabled') == '1')
-				continue;
+			for (const iface of uci.sections('wireless', 'wifi-iface')) {
+				if (iface.disabled == '1' || uci.get('wireless', iface.device, 'disabled') == '1')
+					continue;
 
-			pushUnique(configuredDevices, iface.ifname || getQcaFallbackIfname(iface.device, iface['.name']));
-		}
+				pushUnique(configuredDevices, getConfiguredIfname(iface));
+			}
 
-		return (configOnly ? Promise.resolve(configuredDevices) : L.resolveDefault(callIwinfoDevices(), [])).then((devices) => {
-			return buildIwinfoResolver(radios, networks, devices);
+			return (configOnly ? Promise.resolve(configuredDevices) : L.resolveDefault(callIwinfoDevices(), [])).then((devices) => {
+				return buildIwinfoResolver(radios, networks, devices);
+			});
 		}).catch(() => ({
 			deviceLookup: Object.create(null),
 			aliasMap: Object.create(null),
@@ -662,6 +704,16 @@ return baseclass.extend({
 			return Promise.resolve([]);
 
 		const hwtype = uci.get('wireless', net.getWifiDeviceName(), 'type');
+		if (isConfigWifiHwtype(hwtype)) {
+			const target = this.iwinfoResolver?.aliasMap[net.getName()];
+			if (!target)
+				return Promise.resolve([]);
+			return L.resolveDefault(callIwinfoAssoclistCompat(target), []).then((entries) => {
+				if (entries.length || !isQcaWifiHwtype(hwtype) || net.getMode() != 'ap')
+					return entries;
+				return callWlanconfigAssoclistCompat(target);
+			});
+		}
 		const candidates = getAssocListCandidates(net, this.iwinfoResolver);
 		const resolvedIfname = candidates[0];
 		const useResolvedIfname = (isQcaWifiHwtype(hwtype) && resolvedIfname && resolvedIfname != net.getIfname());
@@ -687,6 +739,9 @@ return baseclass.extend({
 	},
 
 	wifirate(rate) {
+		if (!rate?.rate)
+			return '—';
+
 		let s = `${rate.rate / 1000}\xa0${_('Mbit/s')}, ${rate.mhz}\xa0${_('MHz')}`;
 
 		if (rate?.ht || rate?.vht) s += [
@@ -765,9 +820,15 @@ return baseclass.extend({
 	},
 
 	renderbox(radio, networks) {
+		const name = radio.getName();
+		const isMtDbdc = mtDbdcTypes.includes(uci.get('wireless', name, 'type'));
+		const label = (isMtDbdc && uci.get('wireless', name, 'main_ifname')) || name;
+		const radioUp = radio.isUp() ||
+			(uci.get('wireless', name, 'disabled') != '1' && this.iwinfoInfoMap?.[name]?.mode);
 		let chan = null;
 		let freq = null;
-		let rate = null;
+		const radioInfo = this.iwinfoInfoMap?.[name];
+		let rate = isMtDbdc && radioInfo?.mode == 'Master' ? normalizeIwinfoBitRate(radioInfo.bitrate) : null;
 		let coco = null;
 		let noise = null;
 		let tx_power = null;
@@ -835,18 +896,19 @@ return baseclass.extend({
 			chan = (chan != null) ? chan : getDisplayChannel(net);
 			coco = (coco != null) ? coco : getDisplayCountryCode(net, this.iwinfoInfoMap);
 			freq = (freq != null) ? freq : getDisplayFrequency(net, chan, this.iwinfoInfoMap);
-			rate = (rate != null) ? rate : getDisplayBitRate(net, this.iwinfoInfoMap);
+			if (!isMtDbdc && rate == null)
+				rate = getDisplayBitRate(net, this.iwinfoInfoMap);
 			noise = (noise != null) ? noise : getDisplayNoise(net, this.iwinfoInfoMap);
 			tx_power = (tx_power != null) ? tx_power : getDisplayTXPower(net, this.iwinfoInfoMap);
 		}
 
 		return E('div', { class: 'ifacebox' }, [
-			E('div', { class: 'ifacebox-head center ' + (radio.isUp() ? 'active' : '') },
-				E('strong', radio.getName())),
+			E('div', { class: 'ifacebox-head center ' + (radioUp ? 'active' : '') },
+				E('strong', label)),
 			E('div', { class: 'ifacebox-body left' }, [
 				L.itemlist(E('span'), [
 					_('Type'), getRadioDisplayType(radio, this.iwinfoInfoMap),
-					_('Bitrate'), rate ? '%d %s'.format(rate, _('Mbit/s')) : null,
+					_('Bitrate'), rate ? '%s %s'.format(rate, _('Mbit/s')) : (isMtDbdc && radioUp ? '-' : null),
 					_('Channel'), chan ? '%d (%.3f %s)'.format(chan, freq, _('GHz')) : null,
 					_('Country Code'), coco ? '%s'.format(coco) : null,
 					_('Noise'), noise ? '%.2f %s'.format(noise, _('dBm')) : null,
@@ -860,15 +922,14 @@ return baseclass.extend({
 	isWPSEnabled: {},
 
 	load() {
-		return Promise.all([
-			network.getWifiDevices(),
-			network.getWifiNetworks(),
+		return L.resolveDefault(uci.load('wireless')).then(() => Promise.all([
+			useConfiguredWifi() ? network.getWifiDevicesFromConfig() : network.getWifiDevices(),
+			useConfiguredWifi() ? network.getWifiNetworksFromConfig() : network.getWifiNetworks(),
 			network.getHostHints(),
 			this.callSessionAccess('access-group', 'luci-mod-status-index-wifi', 'read'),
 			this.callSessionAccess('access-group', 'luci-mod-status-index-wifi', 'write'),
 			firewall.getZones(),
-			L.hasSystemFeature('wifi') ? L.resolveDefault(uci.load('wireless')) : L.resolveDefault(),
-		]).then(L.bind(data => {
+		])).then(L.bind(data => {
 			const tasks = [];
 			const radios_networks_hints = data[1];
 			const hasWPS = L.hasSystemFeature('hostapd', 'wps');
@@ -889,7 +950,8 @@ return baseclass.extend({
 					if (hasWPS && !isNetworkDisabled(radios_networks_hints[i]) &&
 					    uci.get('wireless', radios_networks_hints[i].sid, 'wps_pushbutton') == '1') {
 						radios_networks_hints[i].isWPSEnabled = true;
-						tasks.push(L.resolveDefault(this.handleGetWPSStatus(radios_networks_hints[i].getIfname()), null)
+						const ifname = resolver.aliasMap[radios_networks_hints[i].getName()] || radios_networks_hints[i].getIfname();
+						tasks.push(L.resolveDefault(this.handleGetWPSStatus(ifname), null)
 							.then(L.bind((net, data) => {
 								net.wps_status = data ? data.pbc_status : _('No Data');
 						}, this, radios_networks_hints[i])));
@@ -901,6 +963,23 @@ return baseclass.extend({
 				}, this)));
 
 				return Promise.all(tasks).then(() => {
+					if (useConfiguredWifi()) {
+						const states = {};
+						for (const radio of data[0]) {
+							const name = radio.getName();
+							const info = this.iwinfoInfoMap[name];
+							states[name] = { iwinfo: info || {}, up: !!info?.mode && uci.get('wireless', name, 'disabled') != '1' };
+						}
+						data[0] = data[0].map((radio) => network.instantiateWifiDevice(radio.getName(), states[radio.getName()]));
+						data[1] = data[1].map((net) => {
+							const target = resolver.aliasMap[net.getName()];
+							const live = network.instantiateWifiNetwork(net.getName(), net.getWifiDeviceName(),
+								states[net.getWifiDeviceName()], net.getID(), { ifname: target, iwinfo: this.iwinfoInfoMap[target] || {} });
+							for (const key of ['assoclist', 'isWPSEnabled', 'wps_status'])
+								live[key] = net[key];
+							return live;
+						});
+					}
 					return data;
 				});
 			}, this));

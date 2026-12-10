@@ -415,7 +415,7 @@ msgstr "7d（7 天）"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js:1932
 msgid "802.11k RRM"
-msgstr "802.11k RRM"
+msgstr "802.11k 无线资源测量（RRM）"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js:1941
 msgid "802.11k: Enable beacon report via radio measurements."
@@ -3688,6 +3688,10 @@ msgstr "启用私有 PSK (PPSK)"
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js:2599
 msgid "Enable wireless PPE acceleration"
 msgstr "启用无线PPE加速"
+
+#: modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js:2976
+msgid "Direct Switch (DS): Wi-Fi exchanges packets with PPE directly, without passing them through the CPU."
+msgstr "Direct Switch（DS）模式：Wi-Fi 与 PPE 直接交换数据包，不经过 CPU。"
 
 #: protocols/luci-proto-vpnc/htdocs/luci-static/resources/protocol/vpnc.js:96
 msgid "Enable Single DES"
@@ -14184,41 +14188,83 @@ msgstr "导出系统日志到 TXT"
 msgid "Export kernel log to TXT"
 msgstr "导出内核日志到 TXT"
 
-msgid "2-character hexadecimal mobility domain ID used by MTK fast transition."
-msgstr "MTK 快速切换使用的 2 字符十六进制移动域 ID。"
+msgid "Theoretical bitrate"
+msgstr "理论速率"
 
-msgid "802.11k"
-msgstr "802.11k 无线资源测量"
+msgid "Weak signal kick threshold"
+msgstr "弱信号剔除阈值"
+
+msgid "Disconnect clients when the RSSI falls below this threshold. Units: dBm."
+msgstr "当客户端的 RSSI 低于此阈值时断开连接。单位：dBm。"
+
+msgid "Association RSSI threshold"
+msgstr "接入 RSSI 阈值"
+
+msgid "Reject association requests below this threshold. Units: dBm."
+msgstr "拒绝 RSSI 低于此阈值的接入请求。单位：dBm。"
 
 msgid "802.11k/v/r roaming RSSI threshold"
 msgstr "802.11k/v/r 漫游 RSSI 阈值"
 
-msgid "802.11v"
-msgstr "802.11v BSS 切换"
+msgid "Roaming assistance threshold used together with weak signal kick. Units: dBm."
+msgstr "与弱信号剔除功能配合使用的漫游辅助阈值。单位：dBm。"
+
+msgid "Enable radio resource measurements for roaming assistance."
+msgstr "启用无线资源测量以辅助漫游。"
 
 msgid "802.11v BSS Transition"
 msgstr "802.11v BSS 切换"
 
-msgid "Association RSSI threshold"
-msgstr "关联 RSSI 阈值"
+msgid "Enable BSS transition management for assisted roaming."
+msgstr "启用 BSS 切换管理以辅助漫游。"
+
+msgid "Enable fast roaming among access points that belong to the same mobility domain."
+msgstr "在属于同一移动域的接入点之间启用快速漫游。"
+
+msgid "2-character hexadecimal mobility domain ID used by MTK fast transition."
+msgstr "MTK 快速切换使用的移动域标识，由 2 个十六进制字符组成。"
+
+msgid "Used for RADIUS NAS ID and 802.11r R0KH-ID."
+msgstr "用于 RADIUS NAS ID 和 802.11r R0KH-ID。"
+
+msgid "Target Wake Time"
+msgstr "目标唤醒时间（TWT）"
+
+msgid "MU-MIMO"
+msgstr "多用户 MIMO（MU-MIMO）"
+
+msgid "Enable CSA"
+msgstr "启用 CSA"
+
+msgid "Announce channel switches to clients. Automatic channel selection remains available when disabled."
+msgstr "向客户端通告信道切换。关闭后仍可自动选择信道。"
+
+msgid "Export eMMC partition"
+msgstr "导出 eMMC 分区"
+
+msgid "Download the raw contents of the selected eMMC partition."
+msgstr "下载所选 eMMC 分区的原始内容。"
+
+msgid "Choose eMMC partition"
+msgstr "选择 eMMC 分区"
+
+msgid "Download eMMC partition"
+msgstr "下载 eMMC 分区"
+
+msgid "Export partition"
+msgstr "导出分区"
+
+msgid "802.11k"
+msgstr "802.11k 无线资源测量"
+
+msgid "802.11v"
+msgstr "802.11v BSS 切换"
 
 msgid "At least one MBSSID needs to be reserved"
 msgstr "必须至少保留一个 MBSSID"
 
 msgid "Band Steering"
 msgstr "频段引导"
-
-msgid "Disconnect clients when the RSSI falls below this threshold. Units: dBm."
-msgstr "当 RSSI 低于此阈值时断开客户端。单位：dBm。"
-
-msgid "Enable BSS transition management for assisted roaming."
-msgstr "启用 BSS 切换管理以辅助无线漫游。"
-
-msgid "Enable fast roaming among access points that belong to the same mobility domain."
-msgstr "在同一移动域的接入点之间启用快速漫游。"
-
-msgid "Enable radio resource measurements for roaming assistance."
-msgstr "启用无线资源测量以辅助无线漫游。"
 
 msgid "Fore 40 MHz"
 msgstr "前向 40 MHz"
@@ -14229,9 +14275,6 @@ msgstr "同一移动域中的 R0KH 列表。<br />格式：MAC 地址、NAS 标�
 msgid "List of R1KHs in the same Mobility Domain. <br />Format: MAC-address,R1KH-ID as 6 octets with colons,128-bit key as hex string. <br />This list is used to map R1KH-ID to a destination MAC address when sending PMK-R1 key from the R0KH. This is also the list of authorized R1KHs in the MD that can request PMK-R1 keys."
 msgstr "同一移动域中的 R1KH 列表。<br />格式：MAC 地址、以冒号分隔的 6 字节 R1KH-ID、十六进制 128 位密钥。<br />从 R0KH 发送 PMK-R1 密钥时，此列表用于将 R1KH-ID 映射到目标 MAC 地址；同时也是移动域内有权请求 PMK-R1 密钥的 R1KH 列表。"
 
-msgid "MU-MIMO"
-msgstr "MU-MIMO（多用户多入多出）"
-
 msgid "Multicast Rate"
 msgstr "组播速率"
 
@@ -14241,29 +14284,14 @@ msgstr "请删除已有的 MBSSID 后重试。"
 msgid "Rear 40 MHz"
 msgstr "后向 40 MHz"
 
-msgid "Reject association requests below this threshold. Units: dBm."
-msgstr "拒绝 RSSI 低于此阈值的关联请求。单位：dBm。"
-
-msgid "Roaming assistance threshold used together with weak signal kick. Units: dBm."
-msgstr "与弱信号踢除配合使用的漫游辅助阈值。单位：dBm。"
-
 msgid "Static WDS"
 msgstr "静态 WDS"
-
-msgid "Target Wake Time"
-msgstr "目标唤醒时间"
 
 msgid "The number of MBSSID has reached the maximum"
 msgstr "MBSSID 数量已达到上限"
 
 msgid "U-APSD"
 msgstr "U-APSD（自动省电传输）"
-
-msgid "Used for RADIUS NAS ID and 802.11r R0KH-ID."
-msgstr "用于 RADIUS NAS ID 和 802.11r R0KH-ID。"
-
-msgid "Weak signal kick threshold"
-msgstr "弱信号踢除阈值"
 
 msgid "When using a PSK, the PMK can be generated locally without inter AP communications"
 msgstr "使用 PSK 时，可在本地生成 PMK，无需接入点之间通信。"

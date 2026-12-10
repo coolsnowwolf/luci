@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$ACTION" = ifup ] || exit 0
+[ "$(uci -q get hqos.global.enabled)" = 1 ] || exit 0
+/etc/init.d/hqos reload

@@ -1,0 +1,110 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\nLanguage: zh_Hans\n"
+
+msgid "Hardware QoS"
+msgstr "硬件 QoS 限速"
+
+msgid "Hardware QoS is active"
+msgstr "硬件 QoS 已启用"
+
+msgid "Hardware QoS is inactive"
+msgstr "硬件 QoS 未启用"
+
+msgid "Hardware queues: %s; maximum clients with upload and download limits: %s."
+msgstr "硬件队列：%s；支持同时设置上传和下载限速的客户端最多 %s 个。"
+
+msgid "This platform or kernel does not support hardware QoS."
+msgstr "当前平台或内核不支持硬件 QoS。"
+
+msgid "Limit each client by MAC address using hardware queues. IPv4 and IPv6 share the upload limit and share the download limit. Rates are in kbps; 0 leaves that direction unlimited. Hardware rate rounding applies."
+msgstr "通过硬件队列按客户端 MAC 地址限速。IPv4 和 IPv6 共用上传限额，并共用下载限额。单位为 kbps，0 表示该方向不限速。实际速率受硬件精度影响。"
+
+msgid "Hardware backend"
+msgstr "硬件后端"
+
+msgid "MediaTek PPE / QDMA"
+msgstr "联发科 PPE / QDMA"
+
+msgid "Client limits"
+msgstr "客户端限速规则"
+
+msgid "Client MAC address"
+msgstr "客户端 MAC 地址"
+
+msgid "Upload (kbps)"
+msgstr "上传速率 (kbps)"
+
+msgid "Download (kbps)"
+msgstr "下载速率 (kbps)"
+
+msgid "Concurrent connections"
+msgstr "并发连接数"
+
+msgid "IPv4 and IPv6 share this limit. 0 means unlimited. Existing connections are preserved."
+msgstr "IPv4 和 IPv6 共享此上限，0 表示不限，保留已有连接。"
+
+msgid "Client rate limit"
+msgstr "客户端限速"
+
+msgid "Set limits"
+msgstr "设置限速"
+
+msgid "0 means unlimited. Rates are in kbps and shared by all IPv4 and IPv6 connections of this MAC. Hardware backends may round rates. Connection limits reject new routed connections and preserve existing connections."
+msgstr "0 表示不限。速度单位为 kbps，同一 MAC 的 IPv4 和 IPv6 连接共享额度，实际速率受硬件精度影响。连接数限制仅拒绝超额的新建路由连接，保留已有连接。"
+
+msgid "Enter valid non-negative limits."
+msgstr "请输入有效的非负限制值。"
+
+msgid "Client limits saved and applied."
+msgstr "客户端限制已保存并应用。"
+
+msgid "Connection limit"
+msgstr "并发连接数限制"
+
+msgid "IPv4 and IPv6 share this limit; 0 means unlimited"
+msgstr "IPv4 和 IPv6 共享此上限，0 表示不限"
+
+msgid "Unlimited"
+msgstr "无限制"
+
+msgid "QoS engine status"
+msgstr "QOS引擎运行状态"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Not running"
+msgstr "未运行"
+
+msgid "Airoha PPE / QDMA"
+msgstr "Airoha PPE / QDMA"
+
+msgid "Enabled, waiting for client rules"
+msgstr "已启用，等待客户端规则"
+
+msgid "Add a client rule and save & apply to start limiting traffic. No rate queues or connection limits are active yet."
+msgstr "请添加客户端规则并保存应用以开始限速。目前尚未启用限速队列或连接数限制。"
+
+msgid "Client QoS"
+msgstr "客户端 QoS"
+
+msgid "QoS backend"
+msgstr "QoS 后端"
+
+msgid "CPU / Software Flow Offloading"
+msgstr "CPU / 软件 Flow 加速"
+
+msgid "Automatic prefers supported hardware, otherwise CPU. CPU mode shapes the selected interface and requires exclusive use of its IFB devices."
+msgstr "自动模式优先使用支持的硬件，否则使用 CPU。CPU 模式对所选接口流量整形，需要独占其 IFB 设备。"
+
+msgid "Limit clients by MAC address with hardware queues or CPU shaping. CPU mode supports software Flow Offloading; disable hardware offloading. Unconfigured clients bypass CPU shaping. IPv4 and IPv6 share each direction limit. Rates are in kbps; 0 means unlimited."
+msgstr "按 MAC 地址通过硬件队列或 CPU 整形限制客户端。CPU 模式支持软件 Flow 加速，请关闭硬件加速。未限速客户端不进入 CPU 整形队列。IPv4 和 IPv6 共享各方向限速，单位 kbps，0 表示不限速。"
+
+msgid "QoS interface"
+msgstr "QoS 接口"
+
+msgid "Defaults to br-lan (LAN). Upload is always traffic sent by the client; download is traffic received by the client, including when WAN is selected."
+msgstr "默认 br-lan（LAN 口）。上传始终指客户端发出的流量，下载始终指客户端接收的流量，选择 WAN 时方向不变。"
+
+msgid "Qualcomm PPE hardware queues"
+msgstr "高通 PPE 硬件队列"

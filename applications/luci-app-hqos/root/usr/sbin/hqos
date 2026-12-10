@@ -1,0 +1,10 @@
+#!/usr/bin/lua
+-- SPDX-License-Identifier: GPL-2.0-only
+local json=require 'luci.jsonc'
+local manager=require 'hqos.manager'
+local ok,result=pcall(function()
+ if arg[1]=='status' then return manager.status() end
+ return manager.run(arg[1])
+end)
+if not ok then io.stderr:write('hqos: ' .. tostring(result) .. '\n'); os.exit(1) end
+print(json.stringify(result))

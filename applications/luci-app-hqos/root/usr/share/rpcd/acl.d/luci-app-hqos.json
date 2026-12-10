@@ -1,0 +1,47 @@
+{
+	"luci-app-hqos": {
+		"description": "Manage per-client QoS and interface selection",
+		"read": {
+			"uci": [
+				"hqos",
+				"luci",
+				"network",
+				"wireless"
+			],
+			"ubus": {
+				"hqos": [
+					"status",
+					"get"
+				],
+				"luci-rpc": [
+					"getHostHints",
+					"getNetworkDevices",
+					"getWirelessDevices",
+					"getBoardJSON"
+				],
+				"luci.client-rates": [
+					"get"
+				],
+				"network.interface": [
+					"dump"
+				],
+				"network.device": [
+					"status"
+				],
+				"network": [
+					"get_proto_handlers"
+				]
+			}
+		},
+		"write": {
+			"uci": [
+				"hqos"
+			],
+			"ubus": {
+				"hqos": [
+					"set"
+				]
+			}
+		}
+	}
+}
