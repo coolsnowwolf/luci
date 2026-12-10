@@ -773,6 +773,18 @@ msgstr "Список прямых IP-адресов"
 msgid "These had been joined ip addresses will connect directly (not entering the core)."
 msgstr "Эти объединенные IP-адреса будут подключаться напрямую (не входя в ядро ​​сети)."
 
+msgid "Direct User"
+msgstr "Непосредственный пользователь"
+
+msgid "The specified users will connect directly (not entering the core)."
+msgstr "Указанные пользователи будут подключаться напрямую (не проходя через ядро)."
+
+msgid "Direct Group"
+msgstr "Прямая Группа"
+
+msgid "The specified groups will connect directly (not entering the core)."
+msgstr "IP-адреса указанных групп будут подключаться напрямую (не проходя через ядро)."
+
 msgid "Sniffing"
 msgstr "Анализ трафика"
 
@@ -1586,8 +1598,11 @@ msgstr "Не удалось переместить файл в: %s"
 msgid "An XHttpObject in JSON format, used for sharing."
 msgstr "XHttpObject в формате JSON, используется для обмена настройками."
 
-msgid "Enable Mux.Cool"
-msgstr "Включить Mux.Cool"
+msgid "Multiplex"
+msgstr "Мультиплексирование"
+
+msgid "Mux protocol"
+msgstr "Протокол мультиплексирования"
 
 msgid "Mux concurrency"
 msgstr "Макс. параллельных соединений"

@@ -764,6 +764,18 @@ msgstr "直連 IP 列表"
 msgid "These had been joined ip addresses will connect directly (not entering the core)."
 msgstr "加入的IP段将直接連接（不進入内核）。"
 
+msgid "Direct User"
+msgstr "直連用戶(UID)"
+
+msgid "The specified users will connect directly (not entering the core)."
+msgstr "指定用戶(UID)将直接連接（不進入内核）。"
+
+msgid "Direct Group"
+msgstr "直連組(GID)"
+
+msgid "The specified groups will connect directly (not entering the core)."
+msgstr "指定組(GID)将直接連接（不進入内核）。"
+
 msgid "Sniffing"
 msgstr "流量嗅探"
 
@@ -1577,8 +1589,11 @@ msgstr "無法移動新文件到：%s"
 msgid "An XHttpObject in JSON format, used for sharing."
 msgstr "JSON 格式的 XHttpObject，用來實现分享。"
 
-msgid "Enable Mux.Cool"
-msgstr "啟用 Mux.Cool"
+msgid "Multiplex"
+msgstr "多路複用"
+
+msgid "Mux protocol"
+msgstr "多路複用協議"
 
 msgid "Mux concurrency"
 msgstr "最大並發連接數"
