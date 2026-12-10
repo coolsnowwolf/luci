@@ -1454,14 +1454,14 @@ Network = baseclass.extend(/** @lends LuCI.network.prototype */ {
 		}, this));
 	},
 
-	/** Return configured QCA VAP names reported by netifd, without driver probes. */
-	getWifiRuntimeIfnames() {
+	/** Return VAP names for the specified radio types, without driver probes. */
+	getWifiRuntimeIfnames(types = ['qcawifi', 'qcawificfg80211']) {
 		// netifd supplies VAP names without probing disabled radios or creating VAPs.
 		return L.resolveDefault(callWirelessStatus(), {}).then((radios) => {
 			const names = Object.create(null);
 			for (const iface of uci.sections('wireless', 'wifi-iface')) {
 				const radio = radios[iface.device];
-				if (!radio || !['qcawifi', 'qcawificfg80211'].includes(uci.get('wireless', iface.device, 'type')))
+				if (!radio || !types.includes(uci.get('wireless', iface.device, 'type')))
 					continue;
 				names[iface['.name']] = null;
 				if (!radio.up || radio.disabled || iface.disabled == '1' ||
