@@ -10,7 +10,7 @@ Signed-off-by: coolsnowwolf <coolsnowwolf@gmail.com>
  
 -import { access, popen, writefile } from 'fs';
 +import { access, popen, writefile, stat } from 'fs';
- import { get_users, get_groups, get_cgroups, load_profile } from '/etc/nikki/ucode/include.uc';
+ import { get_users, get_groups, get_cgroups, load_profile, shellquote } from '/etc/nikki/ucode/include.uc';
  
 -const methods = {
 -	version: {
