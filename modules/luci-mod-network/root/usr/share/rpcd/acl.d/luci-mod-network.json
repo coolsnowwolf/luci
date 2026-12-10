@@ -18,6 +18,7 @@
 				"file": [ "exec", "read" ],
 				"iwinfo": [ "assoclist", "countrylist", "devices", "freqlist", "info", "txpowerlist" ],
 				"luci": [ "getSwconfigFeatures", "getSwconfigPortState" ],
+				"mtwifi": [ "band" ],
 				"network.wireless": [ "status" ]
 			},
 			"uci": [ "dhcp", "firewall", "network", "wireless", "system" ]

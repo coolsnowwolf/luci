@@ -41,6 +41,11 @@ const callSystemBoard = rpc.declare({
 	method: 'board',
 	expect: {}
 });
+const callMtkWifiBands = rpc.declare({
+	object: 'mtwifi',
+	method: 'band',
+	expect: { bands: [] }
+});
 
 let cachedIwinfoInfoMap = null;
 let cachedIwinfoInfoPromise = null;
@@ -49,6 +54,7 @@ let cachedIwinfoResolverPromise = null;
 let cachedAssocLists = Object.create(null);
 let pendingAssocLists = Object.create(null);
 let qcaRuntimeProbeHoldoffUntil = 0;
+let mtkMloBands = new Map();
 
 const qcaRuntimeProbeHoldoffKey = 'luci-qca-wireless-runtime-holdoff';
 const qcaRuntimeProbeHoldoff = 30000;
@@ -1731,11 +1737,22 @@ function get_mld_members(section_id) {
 	return String(uci.get('wireless', section_id, 'iface') || '').trim().split(/\s+/).filter(Boolean);
 }
 
+function supportsMtkMlo(device, hwtype) {
+	if (!isMtkWifiHwtype(hwtype))
+		return false;
+
+	if (mtkMloBands.has(device))
+		return mtkMloBands.get(device);
+
+	// The legacy MTWIFI7 backend uses its own netifd driver and has no band RPC.
+	return hwtype == 'mtkwifi';
+}
+
 function get_mtk_mld_member(member) {
 	const iface = uci.sections('wireless', 'wifi-iface').filter(function(s) {
 		return s['.name'] == member || s.ifname == member;
 	})[0];
-	return iface && isMtkWifiHwtype(uci.get('wireless', iface.device, 'type')) && iface.mode == 'ap'
+	return iface && iface.mode == 'ap' && supportsMtkMlo(iface.device, uci.get('wireless', iface.device, 'type'))
 		? iface : null;
 }
 
@@ -3037,14 +3054,23 @@ return view.extend({
 			callSystemBoard()
 		]).then((data) => {
 			this.boardinfo = data[4] || {};
+			if (this.checkAnonymousSections())
+				return data;
+
+			const radios = uci.sections('wireless', 'wifi-device');
+			const tasks = [];
+			if (radios.some(radio => isMtkWifiHwtype(radio.type))) {
+				tasks.push(L.resolveDefault(callMtkWifiBands(), []).then((bands) => {
+					mtkMloBands = new Map(bands.map(band => [ band.device, band.mld === true ]));
+				}));
+			}
 			/* Config-only radios need their runtime iwinfo before the first render,
 			 * including QCA VAP names and MTK PHY capability rates. */
-			if (!this.checkAnonymousSections() &&
-			    uci.sections('wireless', 'wifi-device').some(radio =>
+			if (radios.some(radio =>
 				radio.type == 'mt_dbdc' ||
 				(isQcaWifiHwtype(radio.type) && !areQcaRuntimeProbesSuspended())))
-				return loadIwinfoInfoMap(false).then(() => data);
-			return data;
+				tasks.push(loadIwinfoInfoMap(false));
+			return Promise.all(tasks).then(() => data);
 		});
 	},
 
@@ -5373,7 +5399,7 @@ return view.extend({
 				return dev['.name'] == iface.device;
 			})[0];
 			const hwtype = device ? device.type : null;
-			if (!isMtkWifiHwtype(hwtype))
+			if (!supportsMtkMlo(iface.device, hwtype))
 				return;
 			const band = getConfiguredBand(hwtype, device.hwmode, device.channel, device.band, device.htmode);
 			const ifname = iface.ifname || iface['.name'];
