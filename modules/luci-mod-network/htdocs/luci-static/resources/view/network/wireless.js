@@ -576,44 +576,6 @@ function restrict6GHzChoices(option, getBand, allowed, message) {
 	};
 }
 
-function formatActiveMode(mode) {
-	switch (mode) {
-	case 'Master': return _('Master');
-	case 'Client': return _('Client');
-	case 'Ad-Hoc': return _('Ad-Hoc');
-	case 'Mesh Point': return _('Mesh Point');
-	case 'Monitor': return _('Monitor');
-	case 'Unknown': return _('Unknown');
-	default: return mode;
-	}
-}
-
-function getConfiguredPhyMode(radioNet) {
-	const device = radioNet.getWifiDeviceName();
-	const hwmode = String(uci.get('wireless', device, 'hwmode') || '').toLowerCase();
-	const htmode = String(uci.get('wireless', device, 'htmode') || '').toUpperCase();
-
-	if (hwmode == 'be' || htmode.indexOf('EHT') == 0)
-		return 'BE';
-	if (hwmode == 'ax' || htmode.indexOf('HE') == 0)
-		return 'AX';
-	if (hwmode == 'ac' || htmode.indexOf('VHT') == 0)
-		return 'AC';
-	if (hwmode == 'n' || htmode.indexOf('HT') == 0)
-		return 'N';
-
-	return null;
-}
-
-function getDisplayedNetworkMode(radioNet, hwtype, activeMode) {
-	if (!isMtkWifiHwtype(hwtype))
-		return activeMode;
-	if (radioNet.getMode() == 'ap')
-		return getConfiguredPhyMode(radioNet) || formatActiveMode(activeMode);
-
-	return formatActiveMode(activeMode);
-}
-
 function getConfigEncryptionValue(section_id, hwtype) {
 	const enc = String(uci.get('wireless', section_id, 'encryption') || '');
 	const sae = uci.get('wireless', section_id, 'sae');
@@ -1642,7 +1604,7 @@ function render_network_status(radioNet) {
 
 	return L.itemlist(E('div'), [
 		is_mesh ? _('Mesh ID') : _('SSID'), (is_mesh ? radioNet.getMeshID() : radioNet.getSSID()) ?? '?',
-		_('Mode'),       getDisplayedNetworkMode(radioNet, hwtype, mode),
+		_('Mode'),       mode,
 		_('BSSID'),      (!changecount && is_assoc) ? bssid : null,
 		_('Encryption'), (!changecount && is_assoc) ? getDisplayEncryption(radioNet) : null,
 		'',            status_text
@@ -1707,7 +1669,7 @@ function render_mld_member_status(section_id, wifiNets, section) {
 
 			status = E('div', { 'style': 'margin-top:0.35em;' }, [
 				E('div', {}, [
-					_('Mode'), ': ', getDisplayedNetworkMode(member.network, hwtype, mode) , ' | ',
+					_('Mode'), ': ', mode, ' | ',
 					_('BSSID'), ': ', is_assoc ? bssid : '?', ' | ',
 					_('Channel'), ': ', is_assoc ? channel : '?', ' | ',
 					_('Bitrate'), ': ', is_assoc ? `${bitrate || '?'} ${_('Mbit/s')}` : '?'
