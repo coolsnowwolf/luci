@@ -54,6 +54,7 @@ return view.extend({
 	callDDnsGetServicesStatus: rpc.declare({
 		object: 'luci.ddns',
 		method: 'get_services_status',
+		params: [ 'cache_only' ],
 		expect: {  }
 	}),
 
@@ -173,7 +174,7 @@ return view.extend({
 
 	HandleStopDDnsRule(m, section_id, ev) {
 		return fs.exec('/usr/lib/ddns/dynamic_dns_lucihelper.sh',
-							[ '-S', section_id, '--', 'start' ])
+							[ '-S', section_id, '--', 'stop' ])
 			.then(L.bind(m.render, m))
 			.catch(function(e) { ui.addNotification(null, E('p', e.message)) });
 	},
@@ -240,16 +241,14 @@ return view.extend({
 
 	load() {
 		return Promise.all([
-			this.callDDnsGetServicesStatus(),
+			this.callDDnsGetServicesStatus(true),
 			this.callDDnsGetStatus(),
 			this.callDDnsGetEnv(),
-			this.callGenServiceList(),
-			this.callGetWanInterface(),
 			uci.load('ddns'),
 		]);
 	},
 
-	render([resolved, status, env,  , wan_interface]) {
+	render([resolved, status, env]) {
 		this.status = status;
 		const logdir = uci.get('ddns', 'global', 'ddns_logdir') || "/var/log/ddns";
 
@@ -476,7 +475,8 @@ return view.extend({
 			}).then(L.bind(m.children[1].renderMoreOptionsModal, m.children[1], section_id));
 		};
 
-		s.handleAdd = function(ev) {
+		s.handleAdd = async function(ev) {
+			await _this.callGenServiceList();
 			let m2 = new form.Map('ddns');
 			let s2 = m2.section(form.NamedSection, '_new_');
 			let name, ipv6, service_name;
@@ -522,7 +522,7 @@ return view.extend({
 			ipv6.onchange = L.bind(_this.handleCheckService, _this, s2, service_name, ipv6);
 			service_name.onchange = L.bind(_this.handleCheckService, _this, s2, service_name, ipv6);
 
-			m2.render().then(L.bind(function(nodes) {
+			return m2.render().then(L.bind(function(nodes) {
 				ui.showModal(_('Add new services...'), [
 					nodes,
 					E('div', { 'class': 'right' }, [
@@ -558,8 +558,7 @@ return view.extend({
 			if (status['_enabled'] == 0 || cfg_enabled == 0)
 				reload_opt['disabled'] = 'disabled';
 
-			if (!resolved[section_id] || !resolved[section_id].pid ||
-					(resolved[section_id].pid && cfg_enabled == '1'))
+			if (!resolved[section_id]?.pid)
 				stop_opt['disabled'] = 'disabled';
 
 			dom.content(tdEl.lastChild, [
@@ -580,10 +579,14 @@ return view.extend({
 		s.addModalOptions = function(s, section_id) {
 
 			const service = uci.get('ddns', section_id, 'service_name') || '-';
-			const ipv6 = uci.get('ddns', section_id, 'use_ipv6');
+			const ipv6 = uci.get('ddns', section_id, 'use_ipv6') || '0';
 			let service_name, use_ipv6;
 
-			return _this.handleGetServiceData(service).then(L.bind(function (service_data) {
+			return Promise.all([
+				_this.handleGetServiceData(service),
+				_this.callGetWanInterface(),
+				_this.callGenServiceList()
+			]).then(L.bind(function ([service_data, wan_interface]) {
 				s.service_available = true;
 				s.service_supported = true;
 				s.url = null;
@@ -750,11 +753,14 @@ return view.extend({
 					o.modalonly = true;
 					o.rmempty = false;
 
-					o = s.taboption('basic', form.Value, 'username',
-						_("Username"),
-						_("Replaces [USERNAME] in Update-URL (URL-encoded)"));
-					o.modalonly = true;
-					o.rmempty = false;
+					// Script-based and custom providers may consume a username outside the URL.
+					if (!s.url || s.url.includes('[USERNAME]')) {
+						o = s.taboption('basic', form.Value, 'username',
+							_("Username"),
+							_("Replaces [USERNAME] in Update-URL (URL-encoded)"));
+						o.modalonly = true;
+						o.rmempty = false;
+					}
 
 					o = s.taboption('basic', form.Value, 'password',
 						_("Password"),

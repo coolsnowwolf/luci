@@ -98,7 +98,8 @@ const methods = {
 	},
 	
 	get_services_status: {
-		call: function() {
+		args: { cache_only: false },
+		call: function(request) {
 			const rundir = uci.get('ddns', 'global', 'ddns_rundir') || ddns_run_path;
 			let res = {};
 
@@ -112,13 +113,13 @@ const methods = {
 
 				if (stat(`${rundir}/${section}.ip`)?.type == 'file') {
 					ip = readfile(`${rundir}/${section}.ip`);
-				} else {
+				} else if (!request.args?.cache_only && s.lookup_host) {
 					const dnsServer = s['dns_server'] || '';
 					const forceIpVersion = int(s['force_ipversion'] || 0);
 					const forceDnsTcp = int(s['force_dnstcp'] || 0);
 					// const isGlue = int(s['is_glue'] || 0);
 					const useIpv6 = int(s['use_ipv6'] || 0);
-					const lookupHost = s['lookup_host'] || '_nolookup_';
+					const lookupHost = s.lookup_host;
 					let command = [luci_helper];
 
 					if (useIpv6 == 1) push(command, '-6');
@@ -131,7 +132,8 @@ const methods = {
 					if (length(dnsServer) > 0) push(command, '-d', dnsServer);
 					push(command, '-- get_registered_ip');
 
-					const result = system(`${join(' ', command)}`);
+					system(join(' ', command));
+					ip = readfile(`${rundir}/${section}.ip`);
 				}
 
 				lastUpdate = int(readfile(`${rundir}/${section}.update`) || 0);
