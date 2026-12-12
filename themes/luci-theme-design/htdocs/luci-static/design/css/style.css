@@ -204,6 +204,11 @@ body div {
 	background: inherit;
 }
 
+#packages .td.col-10 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .td[width="33%"], 
 .td[width="33%"]~.td {
 	padding: 12px;
@@ -5181,6 +5186,11 @@ body.node-admin-services-dockerman-overview[data-page="admin-services-dockerman"
     }
 
     #modal_overlay .cbi-value-field .ifacebadge {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #packages .tr > :not(.cbi-section-actions) {
         white-space: normal;
         overflow-wrap: anywhere;
     }
