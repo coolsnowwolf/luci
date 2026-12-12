@@ -809,6 +809,8 @@ return baseclass.extend({
 				E('div', { 'class': 'ifacebox-body' }, [
 					E('img', {
 						'class': isSfp ? 'port-status-sfp-icon' : null,
+						'width': isSfp ? 32 : null,
+						'height': isSfp ? 32 : null,
 						'src': isSfp ? L.resource('icons/port_sfp_%s.png').format(carrier ? 'up' : 'down')
 							: L.resource('icons/port_%s.svg').format(portIcon),
 						'alt': isSfp ? 'SFP' : ''
