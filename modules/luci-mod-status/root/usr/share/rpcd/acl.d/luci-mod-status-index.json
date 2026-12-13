@@ -7,6 +7,7 @@
 				"/etc/board.json": [ "read" ],
 				"/usr/libexec/luci-arp": [ "exec" ],
 				"/tmp/luci-client-history.json": [ "read" ],
+				"/sys/kernel/debug/ppe/bridge_hosts": [ "read" ],
 				"/proc/sys/net/netfilter/nf_conntrack_count": [ "read" ],
 				"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],
 				"/www/luci-static/resources/view/status/include": [ "list" ]

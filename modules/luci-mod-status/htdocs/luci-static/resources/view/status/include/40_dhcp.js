@@ -95,7 +95,7 @@ return baseclass.extend({
 			const value = data?.connections?.[mac?.toUpperCase()];
 			return value != null ? [Number(value), String(value)] : [-1, '-'];
 		}
-		const station = this.stations?.get(mac?.toUpperCase());
+		const station = this.stations?.get(mac?.toUpperCase()) || this.wired?.get(mac?.toUpperCase());
 		if (direction == 'total') {
 			const traffic = station || data?.traffic?.[mac?.toUpperCase()];
 			if (traffic?.upload != null && traffic?.download != null) {
@@ -210,14 +210,32 @@ return baseclass.extend({
 	// A bridged AP may never see these packets in conntrack or learn
 	// the station's IP. Count each associated MAC once, from the AP side.
 	async bridgeAPs() {
+		this.lanBridge = null;
 		const routes = (await Promise.all([network.getWANNetworks(), network.getWAN6Networks()])).flat();
 		if (!routes.length || routes.some(net => net.getName() != 'lan'))
 			return [];
+		this.lanBridge = routes[0].getDevice()?.getName();
 		return (await network.getWifiNetworks()).filter(wifi =>
 			wifi.getMode() == 'ap' && wifi.getNetworkNames().includes('lan'));
 	},
 
+	// Bridge counters include both ends. Only use them for existing rows,
+	// never as evidence that a host is still online.
+	wiredRates(text, now) {
+		const hosts = [];
+		for (const line of text.split('\n')) {
+			const [bridge, mac, rx, tx] = line.split(' ');
+			if (bridge == this.lanBridge && mac)
+				hosts.push({ mac, rx: { bytes: Number(rx) }, tx: { bytes: Number(tx) } });
+		}
+		this.wired = this.sampleRates(hosts, now, this.wired);
+	},
+
 	stationRates(stations, now) {
+		this.stations = this.sampleRates(stations, now, this.stations);
+	},
+
+	sampleRates(stations, now, previous) {
 		const samples = new Map();
 		for (const sta of stations) {
 			const mac = sta.mac?.toUpperCase();
@@ -225,7 +243,7 @@ return baseclass.extend({
 			if (!mac || !Number.isSafeInteger(upload) || !Number.isSafeInteger(download) ||
 			    upload < 0 || download < 0 || !(upload || download))
 				continue;
-			const prev = this.stations?.get(mac);
+			const prev = previous?.get(mac);
 			const sample = { upload, download, now, connected: sta.connected_time };
 			if (prev && now > prev.now && !(sample.connected < prev.connected) &&
 			    upload >= prev.upload && download >= prev.download) {
@@ -235,7 +253,7 @@ return baseclass.extend({
 			}
 			samples.set(mac, sample);
 		}
-		this.stations = samples;
+		return samples;
 	},
 
 	refreshRates() {
@@ -245,8 +263,10 @@ return baseclass.extend({
 			return Promise.resolve();
 		return Promise.all([
 			L.resolveDefault(callClientRates(addresses.slice(0, 1024)), {}),
+			this.lanBridge ? L.resolveDefault(fs.read('/sys/kernel/debug/ppe/bridge_hosts'), '') : '',
 			...(this.aps || []).map(wifi => L.resolveDefault(wifi.getAssocList(), []))
-		]).then(([data, ...lists]) => {
+		]).then(([data, wired, ...lists]) => {
+			this.wiredRates(wired, performance.now());
 			this.stationRates(lists.flat(), performance.now());
 			this.rateData = data;
 			// Query again: the normal overview refresh may have replaced the rows.
