@@ -84,6 +84,13 @@ function render_status(node, ifc, with_device) {
 	const cond02 = cond00 && maindev;
 	const cond03 = !changecount && carrier;
 
+	// On a bridged AP, member counters include both switched and local
+	// traffic. Adding the master as well would count local traffic twice.
+	const ports = cond02 && maindev.isBridge() && (ifc.getGatewayAddr() || ifc.getGateway6Addr())
+		? maindev.getPorts() || [] : [];
+	const devices = ports.some(port => port.getType() == 'wifi') ? ports : [maindev];
+	const sum = read => devices.reduce((total, dev) => total + read(dev), 0);
+
 	function addEntries(label, array) {
 		return Array.isArray(array) ? array.flatMap((item) => [label, item]) : [label, null];
 	}
@@ -94,8 +101,8 @@ function render_status(node, ifc, with_device) {
 		_('Carrier'), (cond03) ? _('Present') : _('Absent'),
 		_('Uptime'), (!changecount && ifc.isUp()) ? '%t'.format(ifc.getUptime()) : null,
 		_('MAC'), (cond01) ? macaddr : null,
-		_('RX'), (cond02) ? '%.2mB (%d %s)'.format(maindev.getRXBytes(), maindev.getRXPackets(), _('Pkts.')) : null,
-		_('TX'), (cond02) ? '%.2mB (%d %s)'.format(maindev.getTXBytes(), maindev.getTXPackets(), _('Pkts.')) : null,
+		_('RX'), cond02 ? '%.2mB (%d %s)'.format(sum(dev => dev.getRXBytes()), sum(dev => dev.getRXPackets()), _('Pkts.')) : null,
+		_('TX'), cond02 ? '%.2mB (%d %s)'.format(sum(dev => dev.getTXBytes()), sum(dev => dev.getTXPackets()), _('Pkts.')) : null,
 		...addEntries(_('IPv4'), changecount ? [] : ifc.getIPAddrs()),
 		...addEntries(_('IPv6'), changecount ? [] : ifc.getIP6Addrs()),
 		...addEntries(_('IPv6-PD'), changecount ? null : ifc.getIP6Prefixes?.()),
