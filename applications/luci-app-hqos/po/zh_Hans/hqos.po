@@ -76,6 +76,12 @@ msgstr "运行中"
 msgid "Not running"
 msgstr "未运行"
 
+msgid "Airoha NPU HQOS"
+msgstr "达发 NPU HQOS"
+
+msgid "Airoha NPU HQOS limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent."
+msgstr "达发 NPU HQOS 最多可为 %d 个客户端的 PPE 路由流量限速，共有 %d 个单向队列。端口限速独立生效。"
+
 msgid "Airoha PPE / QDMA"
 msgstr "Airoha PPE / QDMA"
 

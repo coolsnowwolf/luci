@@ -90,10 +90,14 @@ return view.extend({
 		o.value('auto', _('Automatic'));
 		o.value('mtk-ppe', _('MediaTek PPE / QDMA'));
 		o.value('airoha-ppe', _('Airoha PPE / QDMA'));
+		if (status.npu)
+			o.value('airoha-npu', _('Airoha NPU HQOS'));
 		o.value('qca-ppe', _('Qualcomm PPE hardware queues'));
 		o.value('cpu', _('CPU / Software Flow Offloading'));
 		o.default = 'auto';
 		o.description = _('Automatic prefers supported hardware, otherwise CPU. CPU mode shapes the selected interface and requires exclusive use of its IFB devices.');
+		if (status.npu)
+			o.description += ' ' + _('Airoha NPU HQOS limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent.').format(status.npu.max_clients, status.npu.queues);
 		o = s.option(widgets.DeviceSelect, 'interface', _('QoS interface'));
 		o.default = 'br-lan';
 		o.noaliases = true;
