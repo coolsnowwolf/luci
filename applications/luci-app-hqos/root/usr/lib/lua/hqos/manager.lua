@@ -2,13 +2,13 @@
 local fs, nixio = require 'nixio.fs', require 'nixio'
 local json, uci = require 'luci.jsonc', require 'uci'
 local backends = {['mtk-ppe']=require 'hqos.mtk', ['airoha-ppe']=require 'hqos.airoha', ['qca-ppe']=require 'hqos.qca', cpu=require 'hqos.cpu'}
--- Keep existing automatic profiles on their original queue backend.
 backends['airoha-npu'] = backends['airoha-ppe'].npu
 local backend
 local function select_backend(cursor, name)
  name=name or cursor:get('hqos','global','backend') or 'auto'
  if name=='auto' then
-  if backends['qca-ppe'].probe() then name='qca-ppe'
+  if backends['airoha-npu'].probe() then name='airoha-npu'
+  elseif backends['qca-ppe'].probe() then name='qca-ppe'
   elseif backends['airoha-ppe'].probe() then name='airoha-ppe'
   elseif backends['mtk-ppe'].probe() then name='mtk-ppe'
   else name='cpu' end

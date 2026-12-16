@@ -77,10 +77,10 @@ msgid "Not running"
 msgstr "未运行"
 
 msgid "Airoha NPU HQOS"
-msgstr "达发 NPU HQOS"
+msgstr "Airoha NPU HQOS"
 
-msgid "Airoha NPU HQOS limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent."
-msgstr "达发 NPU HQOS 最多可为 %d 个客户端的 PPE 路由流量限速，共有 %d 个单向队列。端口限速独立生效。"
+msgid "Automatic mode prefers Airoha NPU HQOS. It limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent."
+msgstr "自动模式优先使用 Airoha NPU HQOS，最多可为 %d 个客户端的 PPE 路由流量限速，共有 %d 个单向队列。端口限速独立生效。"
 
 msgid "Airoha PPE / QDMA"
 msgstr "Airoha PPE / QDMA"
@@ -100,8 +100,11 @@ msgstr "QoS 后端"
 msgid "CPU / Software Flow Offloading"
 msgstr "CPU / 软件 Flow 加速"
 
-msgid "Automatic prefers supported hardware, otherwise CPU. CPU mode shapes the selected interface and requires exclusive use of its IFB devices."
-msgstr "自动模式优先使用支持的硬件，否则使用 CPU。CPU 模式对所选接口流量整形，需要独占其 IFB 设备。"
+msgid "Automatic prefers supported hardware, otherwise CPU."
+msgstr "自动模式优先使用支持的硬件，否则使用 CPU。"
+
+msgid "CPU mode shapes the selected interface and requires exclusive use of its IFB devices."
+msgstr "CPU 模式对所选接口流量整形，需要独占其 IFB 设备。"
 
 msgid "Limit clients by MAC address with hardware queues or CPU shaping. CPU mode supports software Flow Offloading; disable hardware offloading. Unconfigured clients bypass CPU shaping. IPv4 and IPv6 share each direction limit. Rates are in kbps; 0 means unlimited."
 msgstr "按 MAC 地址通过硬件队列或 CPU 整形限制客户端。CPU 模式支持软件 Flow 加速，请关闭硬件加速。未限速客户端不进入 CPU 整形队列。IPv4 和 IPv6 共享各方向限速，单位 kbps，0 表示不限速。"
