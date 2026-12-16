@@ -9,6 +9,7 @@
 -#}
 
 {%
+	import { cursor } from 'uci';
 	import { access } from 'fs';
 	import { getuid, getspnam } from 'luci.core';
 
@@ -18,10 +19,32 @@
 	const request_path = ctx.request_path ?? dispatch_path;
 	const current_path = length(dispatch_path) ? join('-', dispatch_path) : 'main-login';
 	const current_page = length(request_path) ? join('-', request_path) : current_path;
-	const show_proxy_icon = access('/etc/config/shadowsocksr') || access('/etc/config/google_fu_mode');
-	const show_openclash_icon = access('/etc/config/openclash');
-	const show_homeproxy_icon = access('/etc/config/homeproxy');
-	const theme_rev = `${version?.luciversion ?? 'dev'}-designfix-20261209-2`;
+	const design = cursor().get_all('design', '@global[0]') ?? {};
+	const mode = design.mode;
+	const proxies = {
+		shadowsocksr: [ 'ShadowsocksR', 'ssr.png' ],
+		homeproxy: [ 'HomeProxy', 'homeproxy.svg' ],
+		openclash: [ 'OpenClash', 'openclash.png' ],
+		nikki: [ 'Nikki', 'nikki.svg' ],
+		passwall: [ 'PassWall', 'passwall.svg' ],
+		passwall2: [ 'PassWall 2', 'passwall2.svg' ]
+	};
+	let proxy = null;
+	let installed = false;
+
+	for (let name in proxies) {
+		if (design.navbar_proxy != null && design.navbar_proxy != name)
+			continue;
+
+		installed = access('/etc/config/' + name) ||
+			(name == 'shadowsocksr' && access('/etc/config/google_fu_mode'));
+		if (installed || design.navbar_proxy == name) {
+			proxy = name;
+			break;
+		}
+	}
+
+	const theme_rev = `${version?.luciversion ?? 'dev'}-designfix-20261216-1`;
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -40,8 +63,12 @@
 <meta name="browsermode" content="application">
 <meta name="msapplication-tap-highlight" content="no">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+{% if (mode == 'light' || mode == 'dark'): %}
+<meta name="theme-color" content="{{ mode == 'dark' ? 'black' : 'white' }}">
+{% else %}
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="white">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="black">
+{% endif %}
 <meta name="application-name" content="{{ hostname }} - LuCI">
 <meta name="apple-mobile-web-app-title" content="{{ hostname }} - LuCI">
 <meta name="msapplication-TileImage" content="{{ media }}/images/icon.png">
@@ -52,6 +79,9 @@
 <meta name="apple-touch-fullscreen" content="yes">
 <meta name="msapplication-TileColor" content="#09c">
 <link rel="stylesheet" href="{{ media }}/css/style.css?v={{ theme_rev }}">
+{% if (mode != 'light'): %}
+<link rel="stylesheet" href="{{ media }}/css/dark.css?v={{ theme_rev }}" media="{{ mode == 'dark' ? 'all' : '(prefers-color-scheme: dark)' }}">
+{% endif %}
 <script src="{{ media }}/js/jquery.min.js?v=3.5.1"></script>
 <script src="{{ media }}/js/compat.js?v={{ theme_rev }}"></script>
 <link rel="shortcut icon" href="{{ media }}/favicon.ico">
@@ -75,19 +105,20 @@
 	</div>
 </header>
 
+{% if (design.navbar != 'close'): %}
 <div class="navbar">
 	<a href="{{ dispatcher.build_url('admin/status/overview') }}"><img src="{{ media }}/images/home.png"></a>
-	{% if (show_proxy_icon): %}
-	<a href="{{ dispatcher.build_url('admin/services/shadowsocksr') }}"><img src="{{ media }}/images/ssr.png"></a>
-	{% elif (show_homeproxy_icon): %}
-	<a href="{{ dispatcher.build_url('admin/services/homeproxy') }}" title="HomeProxy"><img src="{{ media }}/images/homeproxy.svg" alt="HomeProxy"></a>
-	{% elif (show_openclash_icon): %}
-	<a href="{{ dispatcher.build_url('admin/services/openclash') }}" title="OpenClash"><img src="{{ media }}/images/openclash.png" alt="OpenClash"></a>
+	{% if (proxy): %}
+	<a{% if (installed): %} href="{{ dispatcher.build_url('admin/services/' + proxy) }}"{% else %} aria-disabled="true"{% endif %}
+	   title="{{ proxies[proxy][0] }}{{ installed ? '' : ' (' + _('Not installed') + ')' }}">
+		<img src="{{ media }}/images/{{ proxies[proxy][1] }}" alt="{{ proxies[proxy][0] }}">
+	</a>
 	{% endif %}
 	<a href="{{ dispatcher.build_url('admin/network/network') }}"><img src="{{ media }}/images/link.png"></a>
 	<a href="{{ dispatcher.build_url('admin/status/realtime') }}"><img src="{{ media }}/images/rank.png"></a>
 	<a href="{{ dispatcher.build_url('admin/system/admin') }}"><img src="{{ media }}/images/user.png"></a>
 </div>
+{% endif %}
 
 <div class="main">
 	<div class="loading"><span><div class="loading-img"></div>{{ _('Collecting data...') }}</span></div>

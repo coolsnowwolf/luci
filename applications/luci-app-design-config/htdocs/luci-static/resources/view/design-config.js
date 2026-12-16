@@ -31,14 +31,25 @@ return view.extend({
 		o.default = 'display';
 		o.rmempty = false;
 
-		o = s.option(form.ListValue, 'navbar_proxy', _('Navigation bar proxy'),
+		o = s.option(form.RichListValue, 'navbar_proxy', _('Navigation bar proxy'),
 		_('Select which installed proxy service appears in the navigation bar, or hide the proxy shortcut.'));
-		o.value('openclash', 'OpenClash');
-		o.value('homeproxy', 'HomeProxy');
-		o.value('shadowsocksr', 'ShadowsocksR');
-		o.value('vssr', 'VSSR');
-		o.value('passwall', 'PassWall');
-		o.value('passwall2', 'PassWall 2');
+		for (const [name, label, icon] of [
+			[ 'openclash', 'OpenClash', 'openclash.png' ],
+			[ 'homeproxy', 'HomeProxy', 'homeproxy.svg' ],
+			[ 'shadowsocksr', 'ShadowsocksR', 'ssr.png' ],
+			[ 'nikki', 'Nikki', 'nikki.svg' ],
+			[ 'passwall', 'PassWall', 'passwall.svg' ],
+			[ 'passwall2', 'PassWall 2', 'passwall2.svg' ]
+		]) {
+			o.value(name, E('span', [
+				E('img', {
+					src: L.resource('../design/images/' + icon),
+					alt: '', width: 20, height: 20,
+					style: 'vertical-align: middle; margin-inline-end: .5em'
+				}),
+				label
+			]));
+		}
 		o.value('hide', _('Hide'));
 		o.default = 'openclash';
 		o.rmempty = false;

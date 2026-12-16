@@ -1,0 +1,58 @@
+:root {
+  --bg: #000;
+  --bgwhite: #000;
+  --text_color: #fefefe;
+  --active_color: #5ea69b;
+  --active_bottom: #51c291 2px solid;
+  --border_color: #2C2C3A;
+  --navbg_color: hsla(0, 0%, 7%, .8);
+  --nav_border: 1px solid #1c1c1e;
+  --sectionbg_color: #1c1c1e;
+  --sectionbg_color2: #1c1c1e;
+  --section_shaddow: 3px 3px 3px rgba(0,0,0,.05);
+  --section_border: none;
+  --sectiontab_border: none;
+  --sectionnode_border: #3d3d41 1px solid;
+  --cbiline_color: #2d2d2d 1px solid;
+  --tabbg_color: #1c1c1e;
+  --tabmenu_border_lr: none;
+  --tabmenubg_color: none;
+  --tabmenu_bottom: #2d2d2d 1px solid;
+  --tabmenu_radius: 6px 6px 0 0;
+  --inputbg_color: #2f2f2f;
+  --inputtext_color: #fefefe;
+  --input_border: 1px solid #4d4d4d;
+  --mainleftbg_color: #000;
+  --bttext_color: #fefefe;
+  --badgebg_color: #fefefe;
+  --badge_border: #3d3d40 1px solid;
+  --progressbar_color: #6d6d6d;
+  --progressbar: #5ea69b;
+  --progressbartxt_color: #fefefe;
+  /* --logo: url('/luci-static/design/images/logod.png');
+  --mlogo: url('/luci-static/design/images/mlogod.png'); */
+  --logo_color: #fefefe;
+  --alert_color: #ffffff;
+  --alert_background: rgb(30 30 30);
+  --model_background: #2c2c2e;
+  --model_text_color: #fefefe;
+  --scrollbar_color:#4a4a4a;
+}
+
+code, pre {
+    background-color: #2d2d2d;
+    color: #f8f8f2;
+}
+
+
+.table.cbi-section-table .tr:nth-child(even) {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+
+.cbi-input-text:focus,
+.cbi-input-password:focus,
+.cbi-input-select:focus {
+    border-color: var(--active_color);
+    box-shadow: 0 0 6px var(--active_color);
+}
