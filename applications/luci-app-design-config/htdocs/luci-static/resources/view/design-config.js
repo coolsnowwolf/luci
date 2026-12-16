@@ -21,7 +21,7 @@ return view.extend({
 		o.value('normal', _('Follow System'));
 		o.value('light', _('Force Light'));
 		o.value('dark', _('Force Dark'));
-		o.default = 'dark';
+		o.default = 'normal';
 		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'navbar', _('Navigation bar setting'),
@@ -51,7 +51,7 @@ return view.extend({
 			]));
 		}
 		o.value('hide', _('Hide'));
-		o.default = 'openclash';
+		o.default = 'shadowsocksr';
 		o.rmempty = false;
 
 		return m.render();
