@@ -6,7 +6,9 @@
 				"tailscale": [
 					"get_status",
 					"get_settings",
-					"get_subroutes"
+					"get_subroutes",
+					"get_logs",
+					"get_firewall_status"
 				]
 			},
 			"uci": [ "tailscale" ]
@@ -17,7 +19,7 @@
 					"do_login",
 					"do_logout",
 					"setup_firewall",
-					"set_settings"
+					"set_service_enabled"
 				]
 			},
 			"uci": [ "tailscale" ]
