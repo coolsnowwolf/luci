@@ -3,7 +3,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI support for WeeChat IRC client
-LUCI_DEPENDS:=+luci-base +weechat +rpcd-mod-ucode
+LUCI_DEPENDS:=+luci-base +!PACKAGE_weechat-full:weechat-minimal +rpcd-mod-ucode
 
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=Josef Schlehofer <pepe.schlehofer@gmail.com>
