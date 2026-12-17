@@ -1,4 +1,5 @@
-:root {
+:root[data-design-dark="true"] {
+  color-scheme: dark;
   --bg: #000;
   --bgwhite: #000;
   --text_color: #fefefe;
@@ -39,20 +40,19 @@
   --scrollbar_color:#4a4a4a;
 }
 
-code, pre {
+:root[data-design-dark="true"] code,
+:root[data-design-dark="true"] pre {
     background-color: #2d2d2d;
     color: #f8f8f2;
 }
 
-
-.table.cbi-section-table .tr:nth-child(even) {
+:root[data-design-dark="true"] .table.cbi-section-table .tr:nth-child(even) {
     background-color: rgba(255, 255, 255, 0.05);
 }
 
-
-.cbi-input-text:focus,
-.cbi-input-password:focus,
-.cbi-input-select:focus {
+:root[data-design-dark="true"] .cbi-input-text:focus,
+:root[data-design-dark="true"] .cbi-input-password:focus,
+:root[data-design-dark="true"] .cbi-input-select:focus {
     border-color: var(--active_color);
     box-shadow: 0 0 6px var(--active_color);
 }

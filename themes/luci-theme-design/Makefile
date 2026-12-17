@@ -6,13 +6,24 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=Design Theme
-LUCI_DEPENDS:=
+LUCI_DEPENDS:=+luci-base
+PKG_PROVIDES:=luci-app-design-config
 PKG_LICENSE:=Apache-2.0
-PKG_VERSION:=7.1
-PKG_RELEASE:=20261216
+PKG_VERSION:=7.2
+PKG_RELEASE:=20261217
 
 LUCI_MINIFY_CSS:=
 CONFIG_LUCI_CSSTIDY:=
+
+define Package/luci-theme-design/conffiles
+/etc/config/design
+endef
+
+# Ship the catalog with the theme instead of generating a separate package.
+define Build/Prepare/luci-theme-design
+	$(INSTALL_DIR) $(PKG_BUILD_DIR)/root$(LUCI_LIBRARYDIR)/i18n
+	po2lmo ./i18n/zh_Hans/design-config.po $(PKG_BUILD_DIR)/root$(LUCI_LIBRARYDIR)/i18n/design-theme.zh-cn.lmo
+endef
 
 include ../../luci.mk
 
