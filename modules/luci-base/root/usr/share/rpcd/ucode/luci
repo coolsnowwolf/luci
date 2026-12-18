@@ -13,13 +13,11 @@ import { connect } from 'ubus';
 
 import timezones from 'luci.zoneinfo';
 
-// Cache board identity when rpcd loads this provider, not on every poll.
-const sr1010_build = trim(readfile('/tmp/sysinfo/board_name') || '') == 'zte,zx279133-sr1010' &&
-	match(readfile('/etc/openwrt_release') || '', /DISTRIB_TARGET=['"]zte\/zx279133['"]/) != null;
+const zx279133_build = match(readfile('/etc/openwrt_release') || '', /DISTRIB_TARGET=['"]zte\/zx279133['"]/) != null;
 
 function cpu_usage_result(cpuusage) {
 	let result = { cpuusage };
-	if (sr1010_build) {
+	if (zx279133_build) {
 		// One fixed-size kernel summary; never enumerate flows or Conntrack.
 		const summary = readfile('/proc/net/nf_flowtable_summary') || '';
 		const hw = match(summary, /(^|[ \t])hw=([0-9]+)([ \t\r\n]|$)/);
@@ -276,8 +274,7 @@ const methods = {
 				mii_tool:   access('/usr/sbin/mii-tool'),
 				offloading: (has_fw3 && has_ipt_flowoffload) || (has_fw4 && has_nft_flowoffload),
 				offloading_hw: has_hw_offloading,
-				zte_npu: sysboard?.release?.target == 'zte/zx279133' &&
-					sysboard?.board_name == 'zte,zx279133-sr1010',
+				zte_npu: zx279133_build && access('/proc/net/nf_flowtable_summary') == true,
 				fullcone:   access('/sys/module/xt_FULLCONENAT/refcnt') == true || access('/sys/module/nft_fullcone/refcnt') == true,
 				br2684ctl:  access('/usr/sbin/br2684ctl') == true,
 				swconfig:   access('/sbin/swconfig') == true,
