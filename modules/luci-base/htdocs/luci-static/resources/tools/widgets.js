@@ -341,12 +341,11 @@ var CBIZoneForwards = form.DummyValue.extend({
 			dzones.push(this.renderZone(dzone));
 		}
 
-		if (!dzones.length)
-			dzones.push(E('label', { 'class': 'zonebadge zonebadge-empty' },
-				E('strong', this.defaults.getForward())));
-		else
-			dzones.push(E('label', { 'class': 'zonebadge zonebadge-empty' },
-				E('strong', '%s %s'.format(this.defaults.getForward(), ('all others')))));
+		const policy = this.defaults.getForward();
+		const label = { ACCEPT: _('accept'), DROP: _('drop'), REJECT: _('reject') }[policy] || policy;
+
+		dzones.push(E('label', { 'class': 'zonebadge zonebadge-empty' },
+			E('strong', dzones.length ? _('%s all others').format(label) : label)));
 
 		return E('div', { 'class': 'zone-forwards' }, [
 			E('div', { 'class': 'zone-src' }, this.renderZone(zone)),
