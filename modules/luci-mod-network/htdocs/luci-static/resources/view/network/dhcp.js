@@ -1013,7 +1013,8 @@ return view.extend({
 			so.value(mac, hint ? '%s (%s)'.format(mac, hint) : mac);
 		});
 
-		so = ss.option(form.Value, 'ip', _('IPv4 address'), _('The IPv4 address for this host, or <em>ignore</em> to ignore DHCP requests from this host.'));
+		so = ss.option(form.Value, 'ip', _('IPv4 address'), _('The IPv4 address for this host, or <em>ignore</em> to ignore DHCP requests from this host.') + '<br />' +
+			_('For a fixed IPv4 address, select a MAC address and an IPv4 address. An infinite lease alone does not reserve an address.'));
 		so.value('ignore', _('Ignore'));
 		so.datatype = 'or(ip4addr,"ignore")';
 		so.validate = function(section, value) {
@@ -1047,7 +1048,7 @@ return view.extend({
 				ipaddrs[ip] = hosts[mac].name || mac;
 		});
 		L.sortedKeys(ipaddrs, null, 'addr').forEach(function(ipv4) {
-			o.value(ipv4, ipaddrs[ipv4] ? '%s (%s)'.format(ipv4, ipaddrs[ipv4]) : ipv4);
+			so.value(ipv4, ipaddrs[ipv4] ? '%s (%s)'.format(ipv4, ipaddrs[ipv4]) : ipv4);
 		});
 
 		so = ss.option(form.Value, 'leasetime',
@@ -1089,7 +1090,7 @@ return view.extend({
 
 		so = ss.option(form.DynamicList, 'match_tag',
 			_('Match Tag'),
-			_('When a host matches an entry then the special tag %s is set. Use %s to match all known hosts.').format('<code>known</code>', '<code>known</code>') + '<br /><br />' +
+			_('Leave this empty for a normal MAC address reservation. Selecting %s requires the client to be known before this rule can match.').format('<code>known</code>') + '<br /><br />' +
 			_('Ignore requests from unknown machines using %s.').format('<code>!known</code>') + '<br /><br />' +
 			_('If a host matches an entry which cannot be used because it specifies an address on a different subnet, the tag %s is set.').format('<code>known-othernet</code>'));
 		for (const [key, value] of Object.entries(reservedTags)) {

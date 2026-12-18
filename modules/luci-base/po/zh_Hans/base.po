@@ -13042,12 +13042,12 @@ msgid "Weight"
 msgstr "权重"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dhcp.js:1092
-msgid ""
-"When a host matches an entry then the special tag %s is set. Use %s to match "
-"all known hosts."
-msgstr ""
-"当一个主机匹配一个条目时，这个主机会被打上特殊标签 %s。使用 %s 标签来匹配所有"
-"已知的主机。"
+msgid "Leave this empty for a normal MAC address reservation. Selecting %s requires the client to be known before this rule can match."
+msgstr "普通 MAC 地址绑定请留空。选择 %s 时，客户端必须已被识别为已知主机，本条规则才会生效。"
+
+#: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dhcp.js
+msgid "For a fixed IPv4 address, select a MAC address and an IPv4 address. An infinite lease alone does not reserve an address."
+msgstr "要固定 IPv4 地址，请同时选择 MAC 地址和 IPv4 地址。仅将租约设为永久不会保留地址。"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/interfaces.js:1295
 msgid ""
