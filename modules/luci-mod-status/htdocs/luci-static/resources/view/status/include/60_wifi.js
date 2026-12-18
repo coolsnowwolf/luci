@@ -40,6 +40,41 @@ function isConfigWifiHwtype(hwtype) {
 	return isQcaWifiHwtype(hwtype) || ['mtwifi', 'ralink', ...mtDbdcTypes].includes(hwtype);
 }
 
+function callHostapdGetClients(ifname) {
+	return rpc.declare({
+		object: 'hostapd.%s'.format(ifname),
+		method: 'get_clients',
+		expect: {}
+	})().then((res) => (res && res.clients) || {}).catch(() => ({}));
+}
+
+function loadHostapdClientMap(targets) {
+	return Promise.all((targets || []).map((ifname) => callHostapdGetClients(ifname))).then((maps) => {
+		const clients = {};
+
+		for (const map of maps)
+			for (const mac in map)
+				if (!clients[mac] || map[mac].mld_addr)
+					clients[mac] = map[mac];
+
+		return clients;
+	}).catch(() => ({}));
+}
+
+function annotateMldAddrs(entries, clientsPromise) {
+	if (!Array.isArray(entries) || !entries.length)
+		return Promise.resolve(entries);
+
+	return Promise.resolve(clientsPromise).then((clients) => {
+		for (const entry of entries) {
+			const client = clients && clients[String(entry.mac || '').toLowerCase()];
+			if (client && client.mld_addr)
+				entry.mld_addr = String(client.mld_addr).toUpperCase();
+		}
+		return entries;
+	});
+}
+
 function getConfiguredIfname(iface) {
 	const hwtype = uci.get('wireless', iface.device, 'type');
 	if (mtDbdcTypes.includes(hwtype) && runtimeIfnames[iface['.name']])
@@ -712,7 +747,7 @@ return baseclass.extend({
 				if (entries.length || !isQcaWifiHwtype(hwtype) || net.getMode() != 'ap')
 					return entries;
 				return callWlanconfigAssoclistCompat(target);
-			});
+			}).then((entries) => annotateMldAddrs(entries, this.hostapdClientMapPromise));
 		}
 		const candidates = getAssocListCandidates(net, this.iwinfoResolver);
 		const resolvedIfname = candidates[0];
@@ -735,7 +770,7 @@ return baseclass.extend({
 
 				return probeAssocListCandidates(fallbackCandidates, callWlanconfigAssoclistCompat);
 			});
-		});
+		}).then((entries) => annotateMldAddrs(entries, this.hostapdClientMapPromise));
 	},
 
 	wifirate(rate) {
@@ -937,6 +972,8 @@ return baseclass.extend({
 
 			return this.loadIwinfoResolver(data[0], data[1]).then(L.bind((resolver) => {
 				this.iwinfoResolver = resolver;
+				this.hostapdClientMapPromise = loadHostapdClientMap(Array.from(new Set([]
+					.concat(resolver.queryTargets || [], Object.keys(resolver.deviceLookup || {})))));
 
 				for (let i = 0; i < radios_networks_hints.length; i++) {
 					radios_networks_hints[i].assoclist = [];
@@ -1029,9 +1066,17 @@ return baseclass.extend({
 
 			for (let k = 0; k < networks[i].assoclist.length; k++) {
 				const bss = networks[i].assoclist[k];
-				const name = hosthints.getHostnameByMACAddr(bss.mac);
-				const ipv4 = hosthints.getIPAddrByMACAddr(bss.mac);
-				const ipv6 = hosthints.getIP6AddrByMACAddr(bss.mac);
+				const hintMacs = bss.mld_addr ? [ String(bss.mld_addr).toUpperCase(), bss.mac ] : [ bss.mac ];
+				let name, ipv4, ipv6;
+
+				for (const hintMac of hintMacs) {
+					name = hosthints.getHostnameByMACAddr(hintMac);
+					ipv4 = hosthints.getIPAddrByMACAddr(hintMac);
+					ipv6 = hosthints.getIP6AddrByMACAddr(hintMac);
+
+					if (name || ipv4 || ipv6)
+						break;
+				}
 
 				let icon;
 				const q = Math.min((bss.signal + 110) / 70 * 100, 100);

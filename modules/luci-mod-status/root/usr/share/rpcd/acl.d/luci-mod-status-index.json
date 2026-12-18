@@ -70,7 +70,8 @@
 			},
 			"ubus": {
 				"file": [ "exec" ],
-				"iwinfo": [ "assoclist", "devices", "info" ]
+				"iwinfo": [ "assoclist", "devices", "info" ],
+				"hostapd.*": [ "get_clients" ]
 			}
 		},
 		"write": {

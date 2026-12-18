@@ -47,6 +47,42 @@ const callMtkWifiBands = rpc.declare({
 	expect: { bands: [] }
 });
 
+function callHostapdGetClients(ifname) {
+	return rpc.declare({
+		object: 'hostapd.%s'.format(ifname),
+		method: 'get_clients',
+		expect: {}
+	})().then((res) => (res && res.clients) || {}).catch(() => ({}));
+}
+
+function loadHostapdClientMap(targets) {
+	return Promise.all((targets || []).map((ifname) => callHostapdGetClients(ifname))).then((maps) => {
+		const clients = {};
+
+		for (const map of maps)
+			for (const mac in map)
+				if (!clients[mac] || map[mac].mld_addr)
+					clients[mac] = map[mac];
+
+		return clients;
+	}).catch(() => ({}));
+}
+
+function annotateMldAddrs(entries, clientsPromise) {
+	if (!Array.isArray(entries) || !entries.length)
+		return Promise.resolve(entries);
+
+	return Promise.resolve(clientsPromise).then((clients) => {
+		for (const entry of entries) {
+			const client = clients && clients[String(entry.mac || '').toLowerCase()];
+			if (client && client.mld_addr)
+				entry.mld_addr = String(client.mld_addr).toUpperCase();
+		}
+		return entries;
+	});
+}
+
+let hostapdClientMapPromise = null;
 let cachedIwinfoInfoMap = null;
 let cachedIwinfoInfoPromise = null;
 let cachedIwinfoResolver = null;
@@ -277,6 +313,8 @@ function loadIwinfoResolver(force) {
 			buildIwinfoResolver(devices, configuredDevices != null));
 	}).then((resolver) => {
 		cachedIwinfoResolver = resolver;
+		hostapdClientMapPromise = loadHostapdClientMap(Array.from(new Set([]
+			.concat(resolver.queryTargets || [], Object.keys(resolver.deviceLookup || {})))));
 		cachedIwinfoResolverPromise = null;
 		return cachedIwinfoResolver;
 	}).catch(() => {
@@ -1398,7 +1436,7 @@ function getAssocListForNetwork(radioNet) {
 			return compatEntries;
 
 		return tryFallbackAssoclist();
-	}));
+	})).then((entries) => annotateMldAddrs(entries, hostapdClientMapPromise));
 }
 
 function getCachedAssocListForNetwork(radioNet, waitForRefresh) {
@@ -2917,9 +2955,17 @@ return view.extend({
 
 		radios.forEach(zone => {
 			const bss = zone;
-			const name = hosts.getHostnameByMACAddr(bss.mac);
-			const ipv4 = hosts.getIPAddrByMACAddr(bss.mac);
-			const ipv6 = hosts.getIP6AddrByMACAddr(bss.mac);
+			const hintMacs = bss.mld_addr ? [ String(bss.mld_addr).toUpperCase(), bss.mac ] : [ bss.mac ];
+			let name, ipv4, ipv6;
+
+			for (const hintMac of hintMacs) {
+				name = hosts.getHostnameByMACAddr(hintMac);
+				ipv4 = hosts.getIPAddrByMACAddr(hintMac);
+				ipv6 = hosts.getIP6AddrByMACAddr(hintMac);
+
+				if (name || ipv4 || ipv6)
+					break;
+			}
 
 			let hint;
 
