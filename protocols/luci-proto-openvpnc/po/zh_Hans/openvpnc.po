@@ -57,8 +57,8 @@ msgid "Allow custom DNS servers"
 msgstr "启用自定义 DNS 服务器"
 
 #: htdocs/luci-static/resources/protocol/openvpnc.js:151
-msgid "When enabled, the DNS servers entered below will be added to this interface even if the OpenVPN server does not push any DNS settings."
-msgstr "启用后，即使 OpenVPN 服务端没有下发 DNS 设置，下方填写的 DNS 服务器也会被加入到此接口中。"
+msgid "Use custom DNS servers even if the OpenVPN server provides none. Enable domain-specific resolution below to limit their scope."
+msgstr "即使 OpenVPN 服务端未下发 DNS，也可使用自定义 DNS。启用下方的特定域名解析可限制其使用范围。"
 
 #: htdocs/luci-static/resources/protocol/openvpnc.js:155
 msgid "Custom DNS servers"
@@ -89,8 +89,8 @@ msgid "Resolve specific domains via custom DNS"
 msgstr "使用自定义 DNS 解析特定域名"
 
 #: htdocs/luci-static/resources/protocol/openvpnc.js:173
-msgid "When enabled, dnsmasq will forward the domains entered below to the custom DNS servers through the generated ovpnc.conf file in its active conf-dir directory."
-msgstr "启用后，dnsmasq 会在当前生效的 conf-dir 目录中生成 ovpnc.conf，并将下方填写的域名转发到自定义 DNS 服务器。"
+msgid "Use the custom DNS servers only for the domains listed below. Leave the list empty to keep these servers unused."
+msgstr "启用后，自定义 DNS 服务器仅用于解析下方指定的域名。列表为空时不使用这些服务器。"
 
 #: htdocs/luci-static/resources/protocol/openvpnc.js:178
 msgid "Domains resolved by custom DNS"

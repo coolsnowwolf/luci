@@ -91,6 +91,16 @@ openvpnc_add_dns_data() {
 	local option
 	local value
 	local rest
+	local custom_dns="" split_dns="" dns
+
+	if openvpnc_enabled "$(openvpnc_ucivalue custom_dns_enable)"; then
+		custom_dns="$(openvpnc_words "$(openvpnc_ucivalue custom_dns)")"
+		if openvpnc_enabled "$(openvpnc_ucivalue domain_dns_enable)"; then
+			# openvpnc-dnsmasq-sync handles these servers per domain.
+			split_dns="$custom_dns"
+			custom_dns=""
+		fi
+	fi
 
 	while :; do
 		option="$(openvpnc_getvar "foreign_option_$index")"
@@ -99,6 +109,10 @@ openvpnc_add_dns_data() {
 		case "$option" in
 			"dhcp-option DNS "*)
 				value="${option#dhcp-option DNS }"
+				# The peer may push the same resolver as the custom list.
+				for dns in $split_dns; do
+					[ "$value" = "$dns" ] && value=""
+				done
 				[ -n "$value" ] && proto_add_dns_server "$value"
 				;;
 			"dhcp-option DOMAIN "*)
@@ -115,16 +129,8 @@ openvpnc_add_dns_data() {
 
 		index=$((index + 1))
 	done
-}
 
-openvpnc_add_custom_dns_data() {
-	local enabled dns_list dns
-
-	enabled="$(openvpnc_ucivalue custom_dns_enable)"
-	openvpnc_enabled "$enabled" || return 0
-
-	dns_list="$(openvpnc_ucivalue custom_dns)"
-	for dns in $(openvpnc_words "$dns_list"); do
+	for dns in $custom_dns; do
 		[ -n "$dns" ] && proto_add_dns_server "$dns"
 	done
 }
@@ -183,7 +189,6 @@ proto_init_update "$dev" 1 1
 proto_set_keep 1
 [ -n "$local_ip" ] && proto_add_ipv4_address "$local_ip" "$prefix" "" "$remote_ip"
 openvpnc_add_dns_data
-openvpnc_add_custom_dns_data
 openvpnc_add_route_data "$local_ip" "$route_vpn_gateway"
 openvpnc_add_custom_route_data "$local_ip" "$route_vpn_gateway"
 proto_send_update "$OPENVPNC_ID"

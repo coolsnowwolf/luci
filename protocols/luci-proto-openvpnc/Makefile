@@ -11,7 +11,7 @@ LUCI_DESCRIPTION:=This package provides support for OpenVPN client configuration
 LUCI_DEPENDS:=+openvpn +kmod-tun +PACKAGE_firewall4:firewall4 +!PACKAGE_firewall4:firewall
 LUCI_PKGARCH:=all
 PKG_VERSION:=1
-PKG_RELEASE:=5
+PKG_RELEASE:=6
 
 include ../../luci.mk
 

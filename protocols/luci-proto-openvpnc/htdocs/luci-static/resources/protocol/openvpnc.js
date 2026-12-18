@@ -148,7 +148,7 @@ return network.registerProtocol('openvpnc', {
 		o.rmempty = true;
 
 		o = s.taboption('advanced', form.Flag, 'custom_dns_enable', _('Allow custom DNS servers'),
-			_('When enabled, the DNS servers entered below will be added to this interface even if the OpenVPN server does not push any DNS settings.'));
+			_('Use custom DNS servers even if the OpenVPN server provides none. Enable domain-specific resolution below to limit their scope.'));
 		o.rmempty = false;
 		o.default = o.disabled;
 
@@ -170,7 +170,7 @@ return network.registerProtocol('openvpnc', {
 		o.rmempty = true;
 
 		o = s.taboption('advanced', form.Flag, 'domain_dns_enable', _('Resolve specific domains via custom DNS'),
-			_('When enabled, dnsmasq will forward the domains entered below to the custom DNS servers through the generated ovpnc.conf file in its active conf-dir directory.'));
+			_('Use the custom DNS servers only for the domains listed below. Leave the list empty to keep these servers unused.'));
 		o.rmempty = false;
 		o.default = o.disabled;
 		o.depends('custom_dns_enable', '1');
