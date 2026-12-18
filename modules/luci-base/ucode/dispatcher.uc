@@ -1,7 +1,7 @@
 // Copyright 2022 Jo-Philipp Wich <jo@mein.io>
 // Licensed to the public under the Apache License 2.0.
 
-import { open, stat, glob, lsdir, unlink, basename } from 'fs';
+import { open, stat, glob, lsdir, unlink, basename, rename, readlink } from 'fs';
 import { striptags, entityencode } from 'html';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
@@ -13,8 +13,7 @@ import { revision as luciversion, branch as luciname } from 'luci.version';
 import { default as LuCIRuntime } from 'luci.runtime';
 import { urldecode } from 'luci.http';
 
-let ubus = connect();
-let uci = cursor();
+let ubus, uci;
 
 let indexcache = "/tmp/luci-indexcache";
 
@@ -421,11 +420,14 @@ function build_pagetree() {
 	}
 
 	if (cachefile) {
-		let fd = open(cachefile, 'w', 0600);
+		let tmpfile = `${cachefile}.${readlink('/proc/self') || rand()}.tmp`;
+		let fd = open(tmpfile, 'w', 0600);
 
 		if (fd) {
-			fd.write(tree);
-			fd.close();
+			let ok = (fd.write(tree) != null);
+
+			if (!fd.close() || !ok || !rename(tmpfile, cachefile))
+				unlink(tmpfile);
 		}
 	}
 
@@ -881,6 +883,8 @@ function run_action(request_path, lang, tree, resolved, action) {
 
 dispatch = function(_http, path) {
 	http = _http;
+	ubus ??= connect();
+	uci ??= cursor();
 
 	let version = determine_version();
 	let lang = determine_request_language();
