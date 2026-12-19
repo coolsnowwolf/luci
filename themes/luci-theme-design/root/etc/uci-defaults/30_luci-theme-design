@@ -9,4 +9,9 @@ if [ "$PKG_UPGRADE" != 1 ]; then
 	EOF
 fi
 
+if [ "$(uci -q get 'design.@global[0].navbar_proxy')" = 'vssr' ]; then
+	uci set 'design.@global[0].navbar_proxy=auto'
+	uci commit design
+fi
+
 exit 0

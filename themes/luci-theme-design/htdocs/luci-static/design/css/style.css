@@ -50,6 +50,7 @@
     --model_background: #ffffff;
     --model_text_color: #333333;
     --scrollbar_color:#d0d0d0;
+    color-scheme: light;
 }
 
 @font-face {
@@ -477,6 +478,9 @@ header > .fill > .container > .brand {
     cursor: default;
     /*background: #51c291;*/
     display:block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     width:17rem;
     /* padding-left: 30px; */
     height:60px;
@@ -532,6 +536,44 @@ header > .fill > .container > .status > * {
 	float: none;
 	margin-left: 0.3rem;
 	cursor: pointer;
+}
+
+#design-mode {
+    order: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--logo_color);
+    box-shadow: none;
+}
+
+#design-mode:hover,
+#design-mode:focus-visible {
+    background: var(--inputbg_color);
+}
+
+#design-mode path { display: none; }
+[data-design-mode="normal"] #design-mode .mode-normal,
+[data-design-mode="light"] #design-mode .mode-light,
+[data-design-mode="dark"] #design-mode .mode-dark {
+    display: inline;
+}
+
+@media screen and (max-width: 992px) {
+    header > .fill > .container > .brand {
+        margin-left: 60px;
+        max-width: calc(100% - 210px);
+    }
+
+    header > .fill > .container > .status {
+        right: max(4px, env(safe-area-inset-right));
+    }
 }
 
 #indicators > [data-indicator] {
@@ -3753,31 +3795,6 @@ input[name="nslookup"] {
 }
 
 @media screen and (max-width: 700px) {
-
-    #cbi-vssr-servers .cbi-button-add {
-        position: static !important; 
-        width: auto !important; 
-        height: 2rem !important;
-        line-height: 2rem !important;
-        color: #fff; 
-        display: block; 
-        padding: 0 !important;
-        font-size: 0.92rem;
-        border-radius: 10px !important;
-        box-shadow: none ;
-        background-image: none;
-    }
-	#cbi-vssr-servers .cbi-section-table-row {
-		margin:10px 0 !important;
-	}
-    #cbi-vssr-servers .p-in5 {
-        padding-bottom: 10px !important;
-        margin: 0 !important;
-    }
-
-    #cbi-vssr-servers .cbi-page-actions {
-        padding-bottom: 10px !important;
-    }
 
     #maincontent > .container {
         margin: 20px 20px;

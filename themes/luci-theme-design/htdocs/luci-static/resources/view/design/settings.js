@@ -17,22 +17,34 @@ return view.extend({
 		s.addremove = false;
 
 		let o = s.option(form.ListValue, 'mode', _('Theme mode'),
-			_('Choose whether the theme follows your device appearance or uses a fixed color mode.'));
+			_('Changing this default resets browser preferences on the next page load. Use the header button to override it in this browser.'));
 		o.value('normal', _('Follow System'));
 		o.value('light', _('Force Light'));
 		o.value('dark', _('Force Dark'));
 		o.default = 'normal';
+		o.write = function(sectionId, value) {
+			const previous = uci.get('design', sectionId, 'mode') || 'normal';
+			if (previous !== value) {
+				const revision = Number(uci.get('design', sectionId, 'mode_revision'));
+				const next = Number.isSafeInteger(revision) && revision >= 0 && revision < 999999999999999 ? revision + 1 : 1;
+				uci.set('design', sectionId, 'mode_revision', String(next));
+			}
+			return form.ListValue.prototype.write.call(this, sectionId, value);
+		};
 		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'navbar', _('Navigation bar setting'),
-		_('Show or hide the fixed navigation bar at the bottom of the page.'));
+			_('Show or hide the fixed navigation bar at the bottom of the page.'));
 		o.value('display', _('Display navigation bar'));
 		o.value('close', _('Close navigation bar'));
 		o.default = 'display';
 		o.rmempty = false;
 
 		o = s.option(form.RichListValue, 'navbar_proxy', _('Navigation bar proxy'),
-		_('Select which installed proxy service appears in the navigation bar, or hide the proxy shortcut.'));
+			_('Select which installed proxy service appears in the navigation bar, or hide the proxy shortcut.'));
+		o.depends('navbar', 'display');
+		o.retain = true;
+		o.value('auto', _('Automatic'));
 		for (const [name, label, icon] of [
 			[ 'openclash', 'OpenClash', 'openclash.png' ],
 			[ 'homeproxy', 'HomeProxy', 'homeproxy.svg' ],
@@ -51,7 +63,7 @@ return view.extend({
 			]));
 		}
 		o.value('hide', _('Hide'));
-		o.default = 'shadowsocksr';
+		o.default = 'auto';
 		o.rmempty = false;
 
 		return m.render();

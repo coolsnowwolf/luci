@@ -1,4 +1,15 @@
 {
+	"admin/system/design-config": {
+		"title": "Design Config",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "design/settings"
+		},
+		"depends": {
+			"acl": [ "luci-theme-design" ]
+		}
+	},
 	"admin/services/theme_menu_flush": {
 		"leaf": true,
 		"action": {

@@ -1,0 +1,7 @@
+{
+	"luci-theme-design": {
+		"description": "Grant access to Design theme settings",
+		"read": { "uci": [ "design" ] },
+		"write": { "uci": [ "design" ] }
+	}
+}

@@ -13,8 +13,8 @@ msgstr "主题配置"
 msgid "Theme mode"
 msgstr "主题模式"
 
-msgid "Choose whether the theme follows your device appearance or uses a fixed color mode."
-msgstr "选择跟随设备外观，或固定使用亮色、暗色模式。"
+msgid "Changing this default resets browser preferences on the next page load. Use the header button to override it in this browser."
+msgstr "更改此默认值后，客户端下次加载页面时将重置配色偏好。可通过顶栏按钮单独调整当前浏览器的配色。"
 
 msgid "Follow System"
 msgstr "跟随系统"
@@ -45,3 +45,6 @@ msgstr "选择在导航栏显示哪个已安装代理服务的快捷入口，或
 
 msgid "Hide"
 msgstr "隐藏"
+
+msgid "Automatic"
+msgstr "自动"

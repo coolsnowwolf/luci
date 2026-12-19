@@ -13,7 +13,7 @@ msgstr ""
 msgid "Theme mode"
 msgstr ""
 
-msgid "Choose whether the theme follows your device appearance or uses a fixed color mode."
+msgid "Changing this default resets browser preferences on the next page load. Use the header button to override it in this browser."
 msgstr ""
 
 msgid "Follow System"
@@ -44,4 +44,7 @@ msgid "Select which installed proxy service appears in the navigation bar, or hi
 msgstr ""
 
 msgid "Hide"
+msgstr ""
+
+msgid "Automatic"
 msgstr ""
