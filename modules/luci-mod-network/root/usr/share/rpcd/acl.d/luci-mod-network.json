@@ -17,6 +17,7 @@
 			"ubus": {
 				"file": [ "exec", "read" ],
 				"iwinfo": [ "assoclist", "countrylist", "devices", "freqlist", "info", "txpowerlist" ],
+				"hostapd.*": [ "get_clients" ],
 				"luci": [ "getSwconfigFeatures", "getSwconfigPortState" ],
 				"mtwifi": [ "band" ],
 				"network.wireless": [ "status" ]
