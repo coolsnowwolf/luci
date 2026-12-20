@@ -117,3 +117,27 @@ msgstr "默认 br-lan（LAN 口）。上传始终指客户端发出的流量，�
 
 msgid "Qualcomm PPE hardware queues"
 msgstr "高通 PPE 硬件队列"
+
+msgid "Qualcomm NSS + PPE"
+msgstr "高通 NSS + PPE"
+
+msgid "Limit wired and Wi-Fi clients by MAC address using Qualcomm NSS and PPE. IPv4 and IPv6 share each direction limit. Rates are in kbps. Enter 0 for unlimited."
+msgstr "使用高通 NSS 和 PPE 按 MAC 地址对有线和无线客户端限速。IPv4 和 IPv6 共用各方向额度，单位为 kbps，0 表示不限速。"
+
+msgid "Automatic mode keeps NSS acceleration. PPE queues handle Ethernet traffic and NSS shapes Wi-Fi downloads. Up to %d clients can be rate limited. The minimum nonzero rate is %d kbps."
+msgstr "自动模式保留 NSS 加速。有线出口使用 PPE 硬件队列，无线下载由 NSS 整形。最多可对 %d 个客户端限速，最低非零速率为 %d kbps。"
+
+msgid "NSS + PPE · Active clients %d · PPE queues %d · Wi-Fi interfaces %d"
+msgstr "NSS + PPE · %d 个客户端限速生效 · %d 个 PPE 队列 · %d 个无线接口"
+
+msgid "Minimum rate is %d kbps."
+msgstr "最低限速为 %d kbps。"
+
+msgid "Enter a unicast MAC address."
+msgstr "请输入单播 MAC 地址。"
+
+msgid "A rule for this MAC address is already enabled."
+msgstr "此 MAC 地址已启用一条规则。"
+
+msgid "Up to %d clients can have rate limits."
+msgstr "最多可对 %d 个客户端限速。"
