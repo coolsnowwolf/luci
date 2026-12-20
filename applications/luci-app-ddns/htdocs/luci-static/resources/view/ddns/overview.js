@@ -753,8 +753,8 @@ return view.extend({
 					o.modalonly = true;
 					o.rmempty = false;
 
-					// Script-based and custom providers may consume a username outside the URL.
-					if (!s.url || s.url.includes('[USERNAME]')) {
+					// ddns-scripts treats non-HTTP entries in the url field as update scripts.
+					if (!s.url?.startsWith('http') || s.url.includes('[USERNAME]')) {
 						o = s.taboption('basic', form.Value, 'username',
 							_("Username"),
 							_("Replaces [USERNAME] in Update-URL (URL-encoded)"));
