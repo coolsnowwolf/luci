@@ -539,7 +539,7 @@ header > .fill > .container > .status > * {
 }
 
 #design-mode {
-    order: 1;
+    order: -1;
     display: inline-flex;
     align-items: center;
     justify-content: center;

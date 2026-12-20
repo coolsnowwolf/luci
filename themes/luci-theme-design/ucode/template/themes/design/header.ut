@@ -184,7 +184,8 @@
 					data-label="{{ _('Theme mode') }}" data-default="{{ _('Default') }}"
 					data-normal="{{ _('Follow System') }}" data-light="{{ _('Force Light') }}" data-dark="{{ _('Force Dark') }}">
 					<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path class="mode-normal" d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-4 0h8"/>
+						<path class="mode-normal" d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z"/>
+						<path class="mode-normal" fill="currentColor" stroke="none" d="M12 3a9 9 0 0 1 0 18Z"/>
 						<path class="mode-light" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
 						<path class="mode-dark" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
 					</svg>
