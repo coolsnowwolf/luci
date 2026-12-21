@@ -8118,9 +8118,9 @@ msgid "Nslookup"
 msgstr "Nslookup"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
 msgstr ""
-"Önbelleğe alınan DNS girdilerinin sayısı (en fazla 10000, 0 ise önbelleğe "
+"Önbelleğe alınan DNS girdilerinin sayısı (en fazla 65535, 0 ise önbelleğe "
 "alma yok)."
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783

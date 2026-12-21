@@ -7920,8 +7920,8 @@ msgid "Nslookup"
 msgstr "Nslookup"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
-msgstr "DNS 快取條目數量，最大值為 10000，0 為不快取。"
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
+msgstr "DNS 快取條目數量，最大值為 65535，0 為不快取。"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783
 msgid ""

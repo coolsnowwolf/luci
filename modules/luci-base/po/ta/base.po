@@ -8124,9 +8124,9 @@ msgid "Nslookup"
 msgstr "Nslookup"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
 msgstr ""
-"தற்காலிக சேமிப்பு டிஎன்எச் உள்ளீடுகளின் எண்ணிக்கை, 10000 அதிகபட்சம், 0 என்பது தற்காலிக "
+"தற்காலிக சேமிப்பு டிஎன்எச் உள்ளீடுகளின் எண்ணிக்கை, 65535 அதிகபட்சம், 0 என்பது தற்காலிக "
 "சேமிப்பு இல்லை."
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783

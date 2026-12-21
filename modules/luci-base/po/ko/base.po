@@ -8042,9 +8042,9 @@ msgid "Nslookup"
 msgstr "DNS 조회"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
 msgstr ""
-"캐시할 DNS 엔트리 수입니다. 최대값은 10000이며, 0으로 설정하면 캐싱하지 않습"
+"캐시할 DNS 엔트리 수입니다. 최대값은 65535이며, 0으로 설정하면 캐싱하지 않습"
 "니다."
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783

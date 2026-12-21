@@ -8165,8 +8165,8 @@ msgid "Nslookup"
 msgstr "Nslookup"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
-msgstr "Numero di voci DNS in cache, 10000 è il massimo, 0 è nessuna cache."
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
+msgstr "Numero di voci DNS in cache, 65535 è il massimo, 0 è nessuna cache."
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783
 msgid ""

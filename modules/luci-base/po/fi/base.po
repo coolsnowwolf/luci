@@ -7923,9 +7923,9 @@ msgid "Nslookup"
 msgstr "Nslookup"
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js:736
-msgid "Number of cached DNS entries, 10000 is maximum, 0 is no caching."
+msgid "Number of cached DNS entries, 65535 is maximum, 0 is no caching."
 msgstr ""
-"DNS-tietojen välimuistin koko. Max 10000, 0 poistaa välimuistin käytöstä."
+"DNS-tietojen välimuistin koko. Max 65535, 0 poistaa välimuistin käytöstä."
 
 #: modules/luci-mod-network/htdocs/luci-static/resources/tools/network.js:783
 msgid ""

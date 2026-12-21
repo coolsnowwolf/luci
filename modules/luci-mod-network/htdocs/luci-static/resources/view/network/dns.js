@@ -738,9 +738,9 @@ return view.extend({
 
 		o = s.taboption('limits', form.Value, 'cachesize',
 			_('Size of DNS query cache'),
-			_('Number of cached DNS entries, 10000 is maximum, 0 is no caching.'));
+			_('Number of cached DNS entries, 65535 is maximum, 0 is no caching.'));
 		o.optional = true;
-		o.datatype = 'range(0,10000)';
+		o.datatype = 'range(0,65535)';
 		o.placeholder = 150;
 
 		o = s.taboption('limits', form.Value, 'min_cache_ttl',
