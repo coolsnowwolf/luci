@@ -69,8 +69,8 @@ return baseclass.extend({
 
 		var cpuUsageText = cpuusage.cpuusage;
 		if (L.hasSystemFeature('zte_npu'))
-			cpuUsageText = (cpuUsageText || '?') + ', NPU: ' + (cpuusage.flows?.hw || 0) +
-				', Flow: ' + (cpuusage.flows?.sw || 0);
+			cpuUsageText = (cpuUsageText || '?') + ', NPU Flows: ' + (cpuusage.flows?.hw ?? '?') +
+				', SW Flows: ' + (cpuusage.flows?.sw ?? '?');
 
 		var datestr = null;
 
