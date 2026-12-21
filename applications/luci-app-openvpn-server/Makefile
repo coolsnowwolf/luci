@@ -11,7 +11,7 @@ PKG_LICENSE:=Apache-2.0
 
 PKG_NAME:=luci-app-openvpn-server
 PKG_VERSION:=3.0.1
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 include ../../luci.mk
 

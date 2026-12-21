@@ -159,3 +159,9 @@ msgstr "特殊代码"
 #: applications/luci-app-openvpn-server/luasrc/model/cbi/openvpn-server/openvpn-server.lua:63
 msgid "(!)Special Code you know that add in to client .ovpn file"
 msgstr "(!)特殊代码将自动合并到客户端的 .ovpn 配置文件中"
+
+msgid "ZX279133 AES-GCM offload (DCO)"
+msgstr "ZX279133 AES-GCM 硬件加速（DCO）"
+
+msgid "Use subnet topology and AES-256-GCM or AES-128-GCM. This removes compression, fragmentation and cipher fallback. Download a new client profile after enabling it. Turning it off keeps AES-GCM in software."
+msgstr "启用后使用子网拓扑和 AES-256-GCM 或 AES-128-GCM，移除压缩、分片和备用加密算法。请重新下载客户端配置。关闭后保留 AES-GCM，改用软件处理。"

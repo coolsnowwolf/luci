@@ -28,8 +28,19 @@ if ! uci -q get openvpn.myvpn >/dev/null 2>&1; then
 		add_list openvpn.myvpn.push='comp-lzo adaptive'
 		add_list openvpn.myvpn.push='redirect-gateway def1 bypass-dhcp'
 		add_list openvpn.myvpn.push='dhcp-option DNS 192.168.1.1'
-		commit openvpn
 EOF
+
+	# Never change an existing server's compression or cipher settings.
+	if /etc/openvpn/has-zx-dco.sh; then
+		uci -q batch <<-'EOF' >/dev/null
+			delete openvpn.myvpn.comp_lzo
+			del_list openvpn.myvpn.push='comp-lzo adaptive'
+			set openvpn.myvpn.allow_compression='no'
+			add_list openvpn.myvpn.data_ciphers='AES-256-GCM'
+			add_list openvpn.myvpn.data_ciphers='AES-128-GCM'
+EOF
+	fi
+	uci -q commit openvpn
 fi
 
 openvpn_port="$(uci -q get openvpn.myvpn.port)"

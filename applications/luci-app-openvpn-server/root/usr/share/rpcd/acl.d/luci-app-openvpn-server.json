@@ -7,6 +7,7 @@
 				"/etc/openvpn-addon.conf": [ "read" ],
 				"/etc/openvpn/ensurecert.sh": [ "exec" ],
 				"/etc/openvpn/genovpn.sh": [ "exec" ],
+				"/etc/openvpn/has-zx-dco.sh": [ "exec" ],
 				"/etc/openvpn/renewcert.sh": [ "exec" ],
 				"/usr/libexec/luci-openvpn-server-status": [ "exec" ],
 				"/tmp/my.ovpn": [ "read" ]

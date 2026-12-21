@@ -266,11 +266,31 @@ function normalizePKIPaths() {
 	}
 }
 
+const zxCiphers = [ 'AES-256-GCM', 'AES-128-GCM' ];
+
+function zxDCOEnabled(sid) {
+	const v = uci.get('openvpn', sid) || {};
+	return v.topology === 'subnet' && v.allow_compression === 'no' &&
+		!v.comp_lzo && !v.compress && !v.fragment && !v.data_ciphers_fallback &&
+		!/^(1|true|yes|on)$/i.test(v.disable_dco) &&
+		Array.isArray(v.data_ciphers) && v.data_ciphers.join(':') === zxCiphers.join(':');
+}
+
 return view.extend({
-	render() {
+	load() {
+		return Promise.all([
+			uci.load('openvpn'),
+			L.resolveDefault(fs.exec('/etc/openvpn/has-zx-dco.sh'), {})
+		]).then(([, res]) => {
+			const v = uci.get('openvpn', 'myvpn');
+			return res.code === 0 && v && !v.config && /^tun[0-9]*$/.test(v.dev);
+		});
+	},
+
+	render(hasZxDCO) {
 		const m = new form.Map('openvpn', _('OpenVPN Server'),
 			_('An easy config OpenVPN Server Web-UI'));
-		let s, o;
+		let s, o, dco;
 		const clientStatusNode = E('div', {
 			'id': 'openvpn_client_status',
 			'style': 'width:100%;min-width:0'
@@ -339,10 +359,46 @@ return view.extend({
 		o.datatype = 'string';
 		o.placeholder = '10.8.0.0 255.255.255.0';
 
+		if (hasZxDCO) {
+			dco = s.taboption('basic', form.Flag, '_zx_dco', _('ZX279133 AES-GCM offload (DCO)'),
+				_('Use subnet topology and AES-256-GCM or AES-128-GCM. This removes compression, fragmentation and cipher fallback. Download a new client profile after enabling it. Turning it off keeps AES-GCM in software.'));
+			dco.rmempty = false;
+			dco.cfgvalue = function(sid) {
+				return zxDCOEnabled(sid) ? '1' : '0';
+			};
+			dco.write = function(sid, value) {
+				if (value === this.cfgvalue(sid))
+					return;
+
+				if (value === '0') {
+					uci.set('openvpn', sid, 'disable_dco', '1');
+					return;
+				}
+
+				for (const opt of [ 'disable_dco', 'comp_lzo', 'compress', 'fragment', 'data_ciphers_fallback' ])
+					uci.unset('openvpn', sid, opt);
+
+				setSectionValues('openvpn', sid, {
+					topology: 'subnet',
+					allow_compression: 'no',
+					data_ciphers: zxCiphers.slice()
+				});
+			};
+		}
+
 		o = s.taboption('basic', CBIEditableList, 'push', _('Client Settings'),
 			_('Set route 192.168.0.0 255.255.255.0 and dhcp-option DNS 192.168.0.1 base on your router'));
 		o.optional = true;
 		o.rmempty = true;
+		if (dco) {
+			o.formvalue = function(sid) {
+				const values = CBIEditableList.prototype.formvalue.call(this, sid);
+				if (!values || dco.formvalue(sid) !== '1')
+					return values;
+
+				return values.filter(v => !/^(?:--)?(?:comp-lzo|compress|allow-compression|fragment|data-ciphers-fallback)(?:\s|$)/.test(v));
+			};
+		}
 
 		o = s.taboption('basic', form.Button, '_download', _('OpenVPN Client config file'),
 			_('If you are using IOS client, please download this .ovpn file and send it via QQ or Email to your IOS device'));
