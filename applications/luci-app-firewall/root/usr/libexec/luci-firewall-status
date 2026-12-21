@@ -36,4 +36,12 @@ else
 	fi
 fi
 
-printf '{"nat_mode":"%s","tcp_cca":"%s","hnat_available":%s,"ecm_available":%s,"ppe_bind_rate_available":%s}\n' "$nat_mode" "$tcp_cca" "$hnat_available" "$ecm_available" "$ppe_bind_rate_available"
+ecm_delay=null
+if [ "$ecm_available" = true ]; then
+	read -r delay 2>/dev/null < /sys/kernel/debug/ecm/ecm_classifier_default/accel_delay_pkts || delay=
+	case "$delay" in
+		0|[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]) ecm_delay="$delay" ;;
+	esac
+fi
+
+printf '{"nat_mode":"%s","tcp_cca":"%s","hnat_available":%s,"ecm_available":%s,"ecm_delay":%s,"ppe_bind_rate_available":%s}\n' "$nat_mode" "$tcp_cca" "$hnat_available" "$ecm_available" "$ecm_delay" "$ppe_bind_rate_available"

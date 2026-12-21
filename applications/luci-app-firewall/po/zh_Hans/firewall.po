@@ -1613,6 +1613,18 @@ msgstr "Qualcomm NSS ECM 加速"
 msgid "Automatically select the acceleration engine in ECM Auto mode."
 msgstr "在 ECM Auto 模式下自动选择加速引擎。"
 
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "ECM acceleration delay (packets)"
+msgstr "ECM 加速延迟（包数）"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "Default: 24. Active at page load: %s. Applying changes reloads ECM."
+msgstr "默认：24。页面加载时生效值：%s。应用更改会重载 ECM。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "Unavailable"
+msgstr "不可用"
+
 msgid "PPE bind rate threshold"
 msgstr "PPE 绑定阈值"
 

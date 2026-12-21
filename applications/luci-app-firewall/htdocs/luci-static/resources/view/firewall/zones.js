@@ -187,6 +187,26 @@ return view.extend({
 				o.depends('offloading_type', '2');
 			}
 
+			if (hasQualcommECM) {
+				const activeDelay = runtimeStatus?.ecm_delay;
+				o = s.option(form.Value, 'accel_delay_pkts', _('ECM acceleration delay (packets)'),
+					_('Default: 24. Active at page load: %s. Applying changes reloads ECM.').format(
+						Number.isInteger(activeDelay) ? activeDelay : _('Unavailable')));
+				o.datatype = 'and(uinteger,range(0,128))';
+				o.placeholder = '24';
+				o.rmempty = false;
+				o.retain = true;
+				o.depends('offloading_type', '4');
+				o.load = function() {
+					return uci.get('ecm', 'global', 'accel_delay_pkts') ?? '24';
+				};
+				o.write = function(section_id, value) {
+					if (!uci.get('ecm', 'global'))
+						uci.add('ecm', 'ecm', 'global');
+					uci.set('ecm', 'global', 'accel_delay_pkts', String(Number(value)));
+				};
+			}
+
 			if (runtimeStatus?.ppe_bind_rate_available === true) {
 				o = s.option(form.Value, 'ppe_bind_rate', _('PPE bind rate threshold'),
 					_('Packets per second required for hardware flow binding. Applies to both L2B and L3 on all active PPE engines. Default: 30 pps.'));
