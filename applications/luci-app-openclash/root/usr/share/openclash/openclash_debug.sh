@@ -46,7 +46,8 @@ if [ -x "/bin/opkg" ]; then
 elif [ -x "/usr/bin/apk" ]; then
    cpu_model=$(rm -f /lib/apk/db/lock && apk list libc 2>/dev/null|awk '{print $2}')
 fi
-core_meta_version=$(/etc/openclash/core/clash_meta -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 2>/dev/null)
+meta_core_path=$(openclash_core_path)
+core_meta_version=$("$meta_core_path" -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 2>/dev/null)
 op_version=$(ipk_v "luci-app-openclash")
 china_ip_route=$(uci_get_config "china_ip_route")
 china_ip_route_domain_source=$(uci_get_config "china_ip_route_domain_source" || echo "mrs")
@@ -254,7 +255,7 @@ cat >> "$DEBUG_LOG" <<-EOF
 | Meta 内核版本 | $core_meta_version |
 EOF
 
-if [ ! -f "/etc/openclash/core/clash_meta" ]; then
+if [ ! -f "$meta_core_path" ]; then
 cat >> "$DEBUG_LOG" <<-EOF
 | Meta 内核文件 | 不存在 |
 EOF
@@ -263,7 +264,7 @@ cat >> "$DEBUG_LOG" <<-EOF
 | Meta 内核文件 | 存在 |
 EOF
 fi
-if [ ! -x "/etc/openclash/core/clash_meta" ]; then
+if [ ! -x "$meta_core_path" ]; then
 cat >> "$DEBUG_LOG" <<-EOF
 | Meta 内核运行权限 | 否 |
 EOF

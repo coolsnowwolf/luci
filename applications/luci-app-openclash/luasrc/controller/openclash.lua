@@ -144,13 +144,6 @@ else
 	opkg = nil
 end
 
-local core_path_mode = fs.uci_get_config("config", "small_flash_memory")
-if core_path_mode ~= "1" then
-	meta_core_path="/etc/openclash/core/clash_meta"
-else
-	meta_core_path="/tmp/etc/openclash/core/clash_meta"
-end
-
 local function is_running()
 	return SYS.call("pidof clash >/dev/null") == 0
 end
@@ -243,11 +236,7 @@ local function coremodel()
 end
 
 local function check_core()
-	if not fs.access(meta_core_path) then
-		return "0"
-	else
-		return "1"
-	end
+	return fs.isfile(fs.core_path()) and "1" or "0"
 end
 
 local function parse_subconverter_version_url(raw_url)
@@ -302,12 +291,11 @@ end
 local ov = dofile("/usr/share/openclash/openclash_version.lua")
 
 local function coremetacv()
-	if not fs.access(meta_core_path) then
-		return "0"
-	end
-
+	local meta_core_path = fs.core_path()
 	local st = nixio.fs.stat(meta_core_path)
-	local key = st and (tostring(st.mtime) .. "-" .. tostring(st.size)) or ""
+	if not st or st.type ~= "reg" then return "0" end
+
+	local key = meta_core_path .. "-" .. st.mtime .. "-" .. st.size
 
 	local v = fs.cached_value("core_cv_cache", key, function()
 		local out = SYS.exec(string.format("%s -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 |tr -d '\n'", meta_core_path))
@@ -6541,7 +6529,7 @@ end
 
 function action_generate_age_key()
 	local algo = HTTP.formvalue("algo") or "keygen"
-	local cmd = string.format("%s age %s", meta_core_path, (algo == "pq" and "keygen-pq" or "keygen"))
+	local cmd = string.format("%s age %s", fs.core_path(), (algo == "pq" and "keygen-pq" or "keygen"))
 	local out = SYS.exec(cmd .. " 2>/dev/null")
 	local secret = out:match("(AGE%-SECRET%-KEY%-%S+)")
 	local public = out:match("# public key: ([^\n\r]+)")
@@ -6560,7 +6548,7 @@ function action_cal_age_public_key()
 		HTTP.write_json({status = "error", message = "Secret key is required"})
 		return
 	end
-	local cmd = string.format("%s age convert %s", meta_core_path, secret)
+	local cmd = string.format("%s age convert %s", fs.core_path(), secret)
 	local out = SYS.exec(cmd .. " 2>/dev/null")
 	HTTP.prepare_content("application/json")
 	if out and out:match("^age") then

@@ -603,9 +603,7 @@ do_run_file()
    fi
 
    rm -rf "/etc/openclash/cache.db"
-   rm -rf "/etc/openclash/clash"
-
-   ln -s "$meta_core_path" /etc/openclash/clash
+   rm -f "$CLASH"
 
    if [ -n "$OIX_TOKEN" ]; then
       core_type="Oix"
@@ -615,9 +613,16 @@ do_run_file()
       core_type="Meta"
    fi
 
-   if [ -f "$CLASH" ] && [ ! -x "$CLASH" ]; then
-      chmod 4755 "$CLASH"
-      chown root:root "$CLASH"
+   # Keep the process name "clash", but never manage a system binary via this link.
+   local run_core="$meta_core_path"
+   if [ "$core_type" = "Meta" ] && [ ! -f "$meta_core_path" ]; then
+      run_core=$(openclash_core_path) || run_core="$meta_core_path"
+   fi
+   ln -s "$run_core" "$CLASH"
+
+   if [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && [ ! -x "$meta_core_path" ]; then
+      chmod 4755 "$meta_core_path"
+      chown root:root "$meta_core_path"
    fi
 
    [ ! -f "$CLASH" ] || { [ "$core_type" = "Smart" ] && [ -z "$($CLASH -v | grep 'smart')" ] && [ -z "$($CLASH -v | grep 'oix')" ]; } || { [ "$core_type" = "Oix" ] && [ -z "$($CLASH -v | grep 'oix')" ]; } && {
@@ -655,7 +660,7 @@ do_run_file()
       fi
    fi
 
-   [ ! -x "$meta_core_path" ] && chmod 4755 "$meta_core_path"
+   [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && [ ! -x "$meta_core_path" ] && chmod 4755 "$meta_core_path"
 
    [ -f "$ipdb_path" ] && [ "$small_flash_memory" = "1" ] && {
       ln -s "$ipdb_path" /etc/openclash/Country.mmdb
@@ -858,7 +863,7 @@ start_run_core()
       mv "$TMP_CONFIG_FILE" "$CONFIG_FILE"
       rm -rf "$TMP_CONFIG_FILE"
    fi
-   chown root:root "$CLASH"
+   [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && chown root:root "$meta_core_path"
    procd_open_instance "openclash"
    procd_set_param env SAFE_PATHS=/usr/share/openclash:/etc/ssl
    procd_append_param env CLASH_AGE_SECRET_KEY="$SECRET_KEY"

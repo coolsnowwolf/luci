@@ -310,10 +310,14 @@ module YAML
 		{ publics: publics, secrets: secrets }
 	end
 
+	def self.core_path
+		@core_path ||= IO.popen(["/bin/sh", "-c", ". /usr/share/openclash/uci.sh; openclash_core_path"], &:read).strip
+	end
+
 	def self.decrypt_content_with_secret(secret, content)
 		# Clear injection-detection env vars to prevent OIX GuardStartup from
 		# killing the child process (e.g. LD_PRELOAD set by opkg upgrade)
-		cmd = ['/etc/openclash/core/clash_meta', 'age', 'decrypt', secret, '-', '-']
+		cmd = [core_path, 'age', 'decrypt', secret, '-', '-']
 		old_ld_preload = ENV.delete('LD_PRELOAD')
 		old_ld_audit = ENV.delete('LD_AUDIT')
 		old_dyld = ENV.delete('DYLD_INSERT_LIBRARIES')
@@ -330,7 +334,7 @@ module YAML
 	end
 
 	def self.encrypt_content_with_public(public, content)
-		cmd = ['/etc/openclash/core/clash_meta', 'age', 'encrypt', public, '-', '-']
+		cmd = [core_path, 'age', 'encrypt', public, '-', '-']
 		old_ld_preload = ENV.delete('LD_PRELOAD')
 		old_ld_audit = ENV.delete('LD_AUDIT')
 		old_dyld = ENV.delete('DYLD_INSERT_LIBRARIES')

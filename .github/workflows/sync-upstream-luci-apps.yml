@@ -87,19 +87,21 @@ jobs:
             cat "$work_dir/openclash.config" > "$openclash_config"
           fi
 
-      - name: Restore local Nikki version cache patch
+      - name: Restore local LuCI patches
         shell: bash
         run: |
           set -euo pipefail
-          patch_file=.github/patches/luci-app-nikki-version-cache.patch
-          if git apply --check "$patch_file"; then
-            git apply "$patch_file"
-          elif git apply --reverse --check "$patch_file"; then
-            echo 'Nikki version cache patch already applied.'
-          else
-            echo '::error::Nikki cache patch needs rebasing; refusing to publish.'
-            exit 1
-          fi
+          for patch_file in .github/patches/luci-app-nikki-version-cache.patch \
+                            .github/patches/luci-app-openclash-system-mihomo.patch; do
+            if git apply --check "$patch_file"; then
+              git apply "$patch_file"
+            elif git apply --reverse --check "$patch_file"; then
+              echo "$patch_file already applied."
+            else
+              echo "::error::$patch_file needs rebasing; refusing to publish."
+              exit 1
+            fi
+          done
 
       - name: Commit and push changes
         env:

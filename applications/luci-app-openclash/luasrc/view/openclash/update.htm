@@ -122,7 +122,7 @@
                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-speedtest"/></svg></span><span><%:Latency%></span></span>
                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-package"/></svg></span><span><%:Plugin%></span></span>
                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-cpu"/></svg></span><span><%:Core%></span>
-                        <div class="help-link" title="<%:Core path:%>/etc/openclash/core/clash_meta">
+                        <div class="help-link" title="<%:Core path:%><%=require('luci.openclash').core_path()%>">
                             <svg width="12" height="12"><use href="#oc-icon-help"/></svg>
                         </div>
                     </span>

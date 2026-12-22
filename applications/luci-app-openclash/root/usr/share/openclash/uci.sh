@@ -67,6 +67,10 @@ config_load_full() {
   uci_load_full "$@"
 }
 
+openclash_core_path() {
+    lua -e 'print(require("luci.openclash").core_path())'
+}
+
 uci_get_config() {
     local key="$1"
     uci -q get openclash.@overwrite[0]."$key" || uci -q get openclash.config."$key"

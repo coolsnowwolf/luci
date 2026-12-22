@@ -45,6 +45,7 @@ local json = require "luci.jsonc"
 local UTIL = require "luci.util"
 local i18n = require "luci.i18n"
 
+local ipairs = ipairs
 local type  = type
 local string  = string
 local tostring = tostring
@@ -392,6 +393,22 @@ function uci_get_config(section, key)
 	return val
 end
 
+-- Only use the packaged Mihomo for a standard Meta core. Downloads and
+-- uploads always go to the OpenClash directory, even when using Mihomo.
+function core_path()
+	local prefix = uci_get_config("config", "small_flash_memory") == "1" and "/tmp" or ""
+	local managed = prefix .. "/etc/openclash/core/clash_meta"
+	if isfile(managed) or uci_get_config("config", "smart_enable") == "1"
+		or (uci_get_config("config", "oix_token") or "") ~= "" then
+		return managed
+	end
+
+	for _, path in ipairs({ "/usr/bin/mihomo", "/usr/libexec/mihomo" }) do
+		if isfile(path) and fs.access(path, "x") then return path end
+	end
+	return managed
+end
+
 function get_file_path_from_request()
 	local file_path = HTTP.formvalue("file")
 
@@ -458,8 +475,8 @@ function age_encrypt(public, content)
 	f:close()
 
 	local cmd = string.format(
-		"/etc/openclash/core/clash_meta age encrypt %s %s %s 2>/dev/null",
-		public, tmp_in, tmp_out
+		"%s age encrypt %s %s %s 2>/dev/null",
+		core_path(), public, tmp_in, tmp_out
 	)
 	os.execute(cmd)
 
@@ -487,8 +504,8 @@ function age_decrypt(secret, content)
 	f:close()
 
 	local cmd = string.format(
-		"/etc/openclash/core/clash_meta age decrypt %s %s %s 2>/dev/null",
-		secret, tmp_in, tmp_out
+		"%s age decrypt %s %s %s 2>/dev/null",
+		core_path(), secret, tmp_in, tmp_out
 	)
 	os.execute(cmd)
 

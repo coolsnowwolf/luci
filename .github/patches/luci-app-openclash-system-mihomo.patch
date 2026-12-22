@@ -1,0 +1,272 @@
+Subject: [PATCH] luci-app-openclash: use packaged Mihomo as a fallback for Meta
+
+Signed-off-by: coolsnowwolf <coolsnowwolf@gmail.com>
+
+--- a/applications/luci-app-openclash/Makefile
++++ b/applications/luci-app-openclash/Makefile
+@@ -5,2 +5,3 @@
+ PKG_MAINTAINER:=vernesong <https://github.com/vernesong/OpenClash>
++PKG_RELEASE:=1
+ 
+--- a/applications/luci-app-openclash/luasrc/controller/openclash.lua
++++ b/applications/luci-app-openclash/luasrc/controller/openclash.lua
+@@ -144,13 +144,6 @@
+ 	opkg = nil
+ end
+ 
+-local core_path_mode = fs.uci_get_config("config", "small_flash_memory")
+-if core_path_mode ~= "1" then
+-	meta_core_path="/etc/openclash/core/clash_meta"
+-else
+-	meta_core_path="/tmp/etc/openclash/core/clash_meta"
+-end
+-
+ local function is_running()
+ 	return SYS.call("pidof clash >/dev/null") == 0
+ end
+@@ -243,11 +236,7 @@
+ end
+ 
+ local function check_core()
+-	if not fs.access(meta_core_path) then
+-		return "0"
+-	else
+-		return "1"
+-	end
++	return fs.isfile(fs.core_path()) and "1" or "0"
+ end
+ 
+ local function parse_subconverter_version_url(raw_url)
+@@ -302,12 +291,11 @@
+ local ov = dofile("/usr/share/openclash/openclash_version.lua")
+ 
+ local function coremetacv()
+-	if not fs.access(meta_core_path) then
+-		return "0"
+-	end
+-
++	local meta_core_path = fs.core_path()
+ 	local st = nixio.fs.stat(meta_core_path)
+-	local key = st and (tostring(st.mtime) .. "-" .. tostring(st.size)) or ""
++	if not st or st.type ~= "reg" then return "0" end
++
++	local key = meta_core_path .. "-" .. st.mtime .. "-" .. st.size
+ 
+ 	local v = fs.cached_value("core_cv_cache", key, function()
+ 		local out = SYS.exec(string.format("%s -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 |tr -d '\n'", meta_core_path))
+@@ -6541,7 +6529,7 @@
+ 
+ function action_generate_age_key()
+ 	local algo = HTTP.formvalue("algo") or "keygen"
+-	local cmd = string.format("%s age %s", meta_core_path, (algo == "pq" and "keygen-pq" or "keygen"))
++	local cmd = string.format("%s age %s", fs.core_path(), (algo == "pq" and "keygen-pq" or "keygen"))
+ 	local out = SYS.exec(cmd .. " 2>/dev/null")
+ 	local secret = out:match("(AGE%-SECRET%-KEY%-%S+)")
+ 	local public = out:match("# public key: ([^\n\r]+)")
+@@ -6560,7 +6548,7 @@
+ 		HTTP.write_json({status = "error", message = "Secret key is required"})
+ 		return
+ 	end
+-	local cmd = string.format("%s age convert %s", meta_core_path, secret)
++	local cmd = string.format("%s age convert %s", fs.core_path(), secret)
+ 	local out = SYS.exec(cmd .. " 2>/dev/null")
+ 	HTTP.prepare_content("application/json")
+ 	if out and out:match("^age") then
+--- a/applications/luci-app-openclash/luasrc/openclash.lua
++++ b/applications/luci-app-openclash/luasrc/openclash.lua
+@@ -45,6 +45,7 @@
+ local UTIL = require "luci.util"
+ local i18n = require "luci.i18n"
+ 
++local ipairs = ipairs
+ local type  = type
+ local string  = string
+ local tostring = tostring
+@@ -392,6 +393,22 @@
+ 	return val
+ end
+ 
++-- Only use the packaged Mihomo for a standard Meta core. Downloads and
++-- uploads always go to the OpenClash directory, even when using Mihomo.
++function core_path()
++	local prefix = uci_get_config("config", "small_flash_memory") == "1" and "/tmp" or ""
++	local managed = prefix .. "/etc/openclash/core/clash_meta"
++	if isfile(managed) or uci_get_config("config", "smart_enable") == "1"
++		or (uci_get_config("config", "oix_token") or "") ~= "" then
++		return managed
++	end
++
++	for _, path in ipairs({ "/usr/bin/mihomo", "/usr/libexec/mihomo" }) do
++		if isfile(path) and fs.access(path, "x") then return path end
++	end
++	return managed
++end
++
+ function get_file_path_from_request()
+ 	local file_path = HTTP.formvalue("file")
+ 
+@@ -458,8 +475,8 @@
+ 	f:close()
+ 
+ 	local cmd = string.format(
+-		"/etc/openclash/core/clash_meta age encrypt %s %s %s 2>/dev/null",
+-		public, tmp_in, tmp_out
++		"%s age encrypt %s %s %s 2>/dev/null",
++		core_path(), public, tmp_in, tmp_out
+ 	)
+ 	os.execute(cmd)
+ 
+@@ -487,8 +504,8 @@
+ 	f:close()
+ 
+ 	local cmd = string.format(
+-		"/etc/openclash/core/clash_meta age decrypt %s %s %s 2>/dev/null",
+-		secret, tmp_in, tmp_out
++		"%s age decrypt %s %s %s 2>/dev/null",
++		core_path(), secret, tmp_in, tmp_out
+ 	)
+ 	os.execute(cmd)
+ 
+--- a/applications/luci-app-openclash/luasrc/view/openclash/update.htm
++++ b/applications/luci-app-openclash/luasrc/view/openclash/update.htm
+@@ -122,7 +122,7 @@
+                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-speedtest"/></svg></span><span><%:Latency%></span></span>
+                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-package"/></svg></span><span><%:Plugin%></span></span>
+                     <span class="addr-header-label"><span class="addr-header-icon"><svg><use href="#oc-icon-cpu"/></svg></span><span><%:Core%></span>
+-                        <div class="help-link" title="<%:Core path:%>/etc/openclash/core/clash_meta">
++                        <div class="help-link" title="<%:Core path:%><%=require('luci.openclash').core_path()%>">
+                             <svg width="12" height="12"><use href="#oc-icon-help"/></svg>
+                         </div>
+                     </span>
+--- a/applications/luci-app-openclash/root/etc/init.d/openclash
++++ b/applications/luci-app-openclash/root/etc/init.d/openclash
+@@ -603,9 +603,7 @@
+    fi
+ 
+    rm -rf "/etc/openclash/cache.db"
+-   rm -rf "/etc/openclash/clash"
+-
+-   ln -s "$meta_core_path" /etc/openclash/clash
++   rm -f "$CLASH"
+ 
+    if [ -n "$OIX_TOKEN" ]; then
+       core_type="Oix"
+@@ -615,9 +613,16 @@
+       core_type="Meta"
+    fi
+ 
+-   if [ -f "$CLASH" ] && [ ! -x "$CLASH" ]; then
+-      chmod 4755 "$CLASH"
+-      chown root:root "$CLASH"
++   # Keep the process name "clash", but never manage a system binary via this link.
++   local run_core="$meta_core_path"
++   if [ "$core_type" = "Meta" ] && [ ! -f "$meta_core_path" ]; then
++      run_core=$(openclash_core_path) || run_core="$meta_core_path"
++   fi
++   ln -s "$run_core" "$CLASH"
++
++   if [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && [ ! -x "$meta_core_path" ]; then
++      chmod 4755 "$meta_core_path"
++      chown root:root "$meta_core_path"
+    fi
+ 
+    [ ! -f "$CLASH" ] || { [ "$core_type" = "Smart" ] && [ -z "$($CLASH -v | grep 'smart')" ] && [ -z "$($CLASH -v | grep 'oix')" ]; } || { [ "$core_type" = "Oix" ] && [ -z "$($CLASH -v | grep 'oix')" ]; } && {
+@@ -655,7 +660,7 @@
+       fi
+    fi
+ 
+-   [ ! -x "$meta_core_path" ] && chmod 4755 "$meta_core_path"
++   [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && [ ! -x "$meta_core_path" ] && chmod 4755 "$meta_core_path"
+ 
+    [ -f "$ipdb_path" ] && [ "$small_flash_memory" = "1" ] && {
+       ln -s "$ipdb_path" /etc/openclash/Country.mmdb
+@@ -858,7 +863,7 @@
+       mv "$TMP_CONFIG_FILE" "$CONFIG_FILE"
+       rm -rf "$TMP_CONFIG_FILE"
+    fi
+-   chown root:root "$CLASH"
++   [ -f "$meta_core_path" ] && [ ! -L "$meta_core_path" ] && chown root:root "$meta_core_path"
+    procd_open_instance "openclash"
+    procd_set_param env SAFE_PATHS=/usr/share/openclash:/etc/ssl
+    procd_append_param env CLASH_AGE_SECRET_KEY="$SECRET_KEY"
+--- a/applications/luci-app-openclash/root/usr/share/openclash/YAML.rb
++++ b/applications/luci-app-openclash/root/usr/share/openclash/YAML.rb
+@@ -310,10 +310,14 @@
+ 		{ publics: publics, secrets: secrets }
+ 	end
+ 
++	def self.core_path
++		@core_path ||= IO.popen(["/bin/sh", "-c", ". /usr/share/openclash/uci.sh; openclash_core_path"], &:read).strip
++	end
++
+ 	def self.decrypt_content_with_secret(secret, content)
+ 		# Clear injection-detection env vars to prevent OIX GuardStartup from
+ 		# killing the child process (e.g. LD_PRELOAD set by opkg upgrade)
+-		cmd = ['/etc/openclash/core/clash_meta', 'age', 'decrypt', secret, '-', '-']
++		cmd = [core_path, 'age', 'decrypt', secret, '-', '-']
+ 		old_ld_preload = ENV.delete('LD_PRELOAD')
+ 		old_ld_audit = ENV.delete('LD_AUDIT')
+ 		old_dyld = ENV.delete('DYLD_INSERT_LIBRARIES')
+@@ -330,7 +334,7 @@
+ 	end
+ 
+ 	def self.encrypt_content_with_public(public, content)
+-		cmd = ['/etc/openclash/core/clash_meta', 'age', 'encrypt', public, '-', '-']
++		cmd = [core_path, 'age', 'encrypt', public, '-', '-']
+ 		old_ld_preload = ENV.delete('LD_PRELOAD')
+ 		old_ld_audit = ENV.delete('LD_AUDIT')
+ 		old_dyld = ENV.delete('DYLD_INSERT_LIBRARIES')
+--- a/applications/luci-app-openclash/root/usr/share/openclash/openclash.sh
++++ b/applications/luci-app-openclash/root/usr/share/openclash/openclash.sh
+@@ -25,7 +25,7 @@
+ CONFIG_PATH=$(uci_get_config "config_path")
+ router_self_proxy=$(uci_get_config "router_self_proxy" || echo 1)
+ FW4=$(command -v fw4)
+-CLASH="/etc/openclash/clash"
++CLASH=$(openclash_core_path)
+ CLASH_CONFIG="/etc/openclash"
+ restart=0
+ only_download=0
+--- a/applications/luci-app-openclash/root/usr/share/openclash/openclash_debug.sh
++++ b/applications/luci-app-openclash/root/usr/share/openclash/openclash_debug.sh
+@@ -46,7 +46,8 @@
+ elif [ -x "/usr/bin/apk" ]; then
+    cpu_model=$(rm -f /lib/apk/db/lock && apk list libc 2>/dev/null|awk '{print $2}')
+ fi
+-core_meta_version=$(/etc/openclash/core/clash_meta -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 2>/dev/null)
++meta_core_path=$(openclash_core_path)
++core_meta_version=$("$meta_core_path" -v 2>/dev/null |awk -F ' ' '{print $3}' |head -1 2>/dev/null)
+ op_version=$(ipk_v "luci-app-openclash")
+ china_ip_route=$(uci_get_config "china_ip_route")
+ china_ip_route_domain_source=$(uci_get_config "china_ip_route_domain_source" || echo "mrs")
+@@ -254,7 +255,7 @@
+ | Meta 内核版本 | $core_meta_version |
+ EOF
+ 
+-if [ ! -f "/etc/openclash/core/clash_meta" ]; then
++if [ ! -f "$meta_core_path" ]; then
+ cat >> "$DEBUG_LOG" <<-EOF
+ | Meta 内核文件 | 不存在 |
+ EOF
+@@ -263,7 +264,7 @@
+ | Meta 内核文件 | 存在 |
+ EOF
+ fi
+-if [ ! -x "/etc/openclash/core/clash_meta" ]; then
++if [ ! -x "$meta_core_path" ]; then
+ cat >> "$DEBUG_LOG" <<-EOF
+ | Meta 内核运行权限 | 否 |
+ EOF
+--- a/applications/luci-app-openclash/root/usr/share/openclash/uci.sh
++++ b/applications/luci-app-openclash/root/usr/share/openclash/uci.sh
+@@ -67,6 +67,10 @@
+   uci_load_full "$@"
+ }
+ 
++openclash_core_path() {
++    lua -e 'print(require("luci.openclash").core_path())'
++}
++
+ uci_get_config() {
+     local key="$1"
+     uci -q get openclash.@overwrite[0]."$key" || uci -q get openclash.config."$key"
