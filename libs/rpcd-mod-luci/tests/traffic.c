@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <assert.h>
 #define STATE_FILE "/tmp/luci-client-traffic.test.state"
+#define SHARED_FILE "/tmp/luci-client-traffic.test.shared"
 #include "../src/traffic.c"
 
 void rpc_luci_traffic_discover(void (*add)(int, const void *, const unsigned char *)) {}
@@ -109,8 +110,51 @@ static struct client *client(const char *ip)
 	return c;
 }
 
+static void groups(const char *rows)
+{
+	FILE *fp = fopen(SHARED_FILE, "w");
+	assert(fp);
+	fputs("version=1 mac ip upload_bytes download_bytes\n", fp);
+	fputs(rows, fp);
+	assert(!fclose(fp));
+	sample_shared();
+}
+
+static void test_shared(struct client *a, struct client *v6)
+{
+	struct host *h = get_host(a->mac, false);
+	uint64_t up = h->total[0], down = h->total[1];
+	const char *first = "02:00:00:00:00:64 192.168.0.100 7000 10000\n"
+	                    "02:00:00:00:00:64 fd00::2 42 90\n"
+	                    "02:00:00:00:00:64 - 8 10\n";
+	const char *next = "02:00:00:00:00:64 192.168.0.100 9000 13000\n"
+	                   "02:00:00:00:00:64 192.168.0.100 300 500\n"
+	                   "02:00:00:00:00:64 fd00::2 82 150\n"
+	                   "02:00:00:00:00:64 - 8 10\n";
+	memcpy(v6->mac, a->mac, 6);
+	assert(a->warm && v6->warm && !shared_ready);
+	groups(first);
+	assert(shared_ready && host_bytes(h, 0) == up + 7050 && host_bytes(h, 1) == down + 10100);
+	assert(!a->bytes[0] && !v6->bytes[1]); /* Initial totals are not a rate. */
+	groups(next);
+	groups(next);
+	assert(a->bytes[0] == 2300 && a->bytes[1] == 3500);
+	assert(v6->bytes[0] == 40 && v6->bytes[1] == 60);
+	assert(host_bytes(h, 0) == up + 9390 && host_bytes(h, 1) == down + 13660);
+	groups("02:00:00:00:00:64 192.168.0.100 11 22\ninvalid\n");
+	assert(!shared_ready && incomplete && host_bytes(h, 0) == up + 9390);
+	groups("02:00:00:00:00:64 192.168.0.100 -1 17\n");
+	assert(!shared_ready);
+	groups("02:00:00:00:00:64 192.168.0.100 18446744073709551616 17\n");
+	assert(!shared_ready);
+	groups(next);
+	assert(shared_ready && h->total[0] == up && h->total[1] == down);
+	unlink(SHARED_FILE);
+}
+
 int main(void)
 {
+	unlink(SHARED_FILE);
 	avl_init(&clients, address_cmp, false, NULL);
 	avl_init(&flows, flow_cmp, false, NULL);
 	avl_init(&hosts, mac_cmp, false, NULL);
@@ -198,6 +242,7 @@ int main(void)
 	/* Total bytes use exact deltas, never the rolling average. */
 	struct host *ha = get_host(a->mac, false);
 	assert(ha->total[0] == 2080 && ha->total[1] == 5200);
+	test_shared(a, v6);
 	uint64_t before = ha->total[0] + ha->total[1];
 	save_state();
 	struct client *c, *cn;
@@ -212,6 +257,10 @@ int main(void)
 	assert(a && !a->warm);
 	ha = get_host(a->mac, false);
 	assert(ha->total[0] + ha->total[1] == before);
+	shared_ready = false;
+	groups("02:00:00:00:00:64 192.168.0.100 9390 13660\n");
+	assert(host_bytes(ha, 0) + host_bytes(ha, 1) == before + 9390 + 13660);
+	assert(!a->bytes[0] && !a->bytes[1]);
 	/* Restored baselines only count the increment across an rpcd reload. */
 	feed(AF_INET, "192.168.0.100", "8.8.8.8", "8.8.8.8", 1, 120, 230, false);
 	assert(ha->total[0] + ha->total[1] == before + 300);
@@ -221,11 +270,21 @@ int main(void)
 	feed(AF_INET, "192.168.0.100", "8.8.8.8", "8.8.8.8", 1, 220, 330, false);
 	assert(ha->total[0] + ha->total[1] == before + 500);
 	assert(get_host(newmac, false)->total[0] == 0);
+	groups("02:00:00:00:00:64 192.168.0.100 9490 13860\n"
+	       "02:01:02:03:04:05 192.168.0.100 12 24\n");
+	assert(a->shared.last[0] == 12 && a->shared.last[1] == 24);
+	assert(host_bytes(ha, 0) + host_bytes(ha, 1) == before + 500 + 9490 + 13860);
 	/* Recovery preserves totals and the flow baselines, preventing replay. */
 	reset_sampler("test_overrun");
 	assert(!a->ready && !a->warm && flows.count > 0);
 	feed(AF_INET, "192.168.0.100", "8.8.8.8", "8.8.8.8", 1, 220, 330, false);
 	assert(ha->total[0] + ha->total[1] == before + 500);
+	/* Reinitializing the kernel table does not subtract prior totals. */
+	groups("02:00:00:00:00:64 192.168.0.100 17 19\n");
+	assert(host_bytes(ha, 0) + host_bytes(ha, 1) == before + 500 + 9490 + 13860 + 36);
+	unlink(SHARED_FILE);
+	sample_shared();
+	assert(!shared_ready);
 	/* Collection is scheduled even when no browser has ever requested data. */
 	uloop_init();
 	sample_timer(&timer);
@@ -234,6 +293,6 @@ int main(void)
 	reset_sampler("test_end");
 	uloop_done();
 	unlink(STATE_FILE);
-	puts("traffic: NAT, IPv6, rolling rates, exact totals, restart recovery, IP reassignment and continuous sampling passed");
+	puts("traffic: NAT, IPv6, shared counters, rolling rates, exact totals, restart recovery, IP reassignment and continuous sampling passed");
 	return 0;
 }

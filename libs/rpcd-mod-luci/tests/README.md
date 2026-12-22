@@ -19,6 +19,20 @@ neighbours and current DHCP leases without reverse-DNS queries. Current leases
 win over stale neighbour records. Totals are keyed by MAC and each connection
 retains its original owners, so address reuse does not transfer old traffic.
 
+On ZTE ZX279133, several flows can use one hardware counter. The kernel
+exports the IP bytes from those groups in `/proc/net/nf_flowtable_shared`.
+The sampler adds these counters to conntrack and reports
+`source=conntrack+flowtable_shared`. Software flowtable traffic and hardware
+rules with individual counters already go through conntrack. Adding the full
+`nf_flowtable_clients` snapshot would count those bytes twice.
+
+Each shared row belongs to one MAC and one address. A dash in the address
+column identifies traffic with only a MAC binding. All rows contribute to
+the MAC totals. Rates use only deltas for the currently bound address and MAC.
+The kernel keeps shared totals across rpcd reloads, so the checkpoint stores
+only the conntrack part of the active counters. Without this optional file
+the same plugin continues to use conntrack alone.
+
 An atomic checkpoint of totals, address bindings and connection baselines is
 written to `/tmp/luci-client-traffic.state` after each completed sample. This is
 RAM-backed on OpenWrt, not flash. The boot ID and format are checked on restore;
@@ -63,6 +77,13 @@ constructs real netlink attribute layouts for IPv4, IPv6, DNAT, counter resets,
 short-lived flows, a delayed dump record after destroy, baseline/rate calculation
 rolling-window expiry, unequal sampling intervals, invalid-window reset, exact
 byte totals, checkpoint restore, IP reassignment and unattended sampling. Test programs are not included in the installed package.
+
+On hardware, transfer a known amount in each direction through the router.
+Check the corresponding tuples in `/proc/net/nf_flowtable_hw` and compare
+the change in the RPC totals against the sum of the shared and conntrack
+deltas for that client. Allow the last sample to settle. Include multiple
+connections, IPv4 and IPv6 on one MAC, and an rpcd reload during transfer.
+Application payload excludes IP and transport headers and retransmissions.
 
 The integration check should compare conntrack byte deltas with ECM connection
 statistics while the matching connection is accelerated, then check the real

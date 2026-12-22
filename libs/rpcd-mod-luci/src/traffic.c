@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Read-only conntrack accounting, including ECM/NSS synchronized counters. */
+/* Read-only conntrack accounting plus optional shared flowtable counters. */
 #include <arpa/inet.h>
 #include <errno.h>
 #include <stdbool.h>
@@ -29,6 +29,9 @@
 #ifndef STATE_FILE
 #define STATE_FILE "/tmp/luci-client-traffic.state"
 #endif
+#ifndef SHARED_FILE
+#define SHARED_FILE "/proc/net/nf_flowtable_shared"
+#endif
 #define MAX_CLIENTS 8192
 #define MAX_REQUEST 1024
 #define MAX_FLOWS 32768
@@ -40,10 +43,14 @@ struct flow_key {
 	uint16_t sport, dport, zone;
 	uint8_t protocol;
 };
+struct shared_bytes {
+	uint64_t last[2], pending[2];
+};
 struct host {
 	struct avl_node avl;
 	unsigned char mac[6];
 	uint64_t total[2];
+	struct shared_bytes shared;
 	uint32_t connections, pending_connections;
 	uint32_t routed_connections, pending_routed_connections;
 	bool available;
@@ -61,6 +68,7 @@ struct client {
 	struct address address;
 	unsigned char mac[6];
 	uint64_t bytes[2], rate[2], touched;
+	struct shared_bytes shared;
 	uint64_t history[WINDOW_SAMPLES][2], duration[WINDOW_SAMPLES];
 	unsigned int next_sample;
 	bool warm, ready, missing;
@@ -72,7 +80,7 @@ static struct uloop_timeout timer;
 static uint32_t sequence, generation;
 static uint64_t dump_started, sampled, started;
 static bool incomplete;
-static bool dumping, initialized;
+static bool dumping, initialized, shared_ready;
 static const char *failure = "warming_up";
 static struct blob_buf result;
 
@@ -540,6 +548,109 @@ static bool process_flow(struct nlmsghdr *nlh)
 	return true;
 }
 
+/* ZX279133 shares hardware counters across connections. Only these group
+ * bytes are missing from conntrack. The regular nf_flowtable_clients totals
+ * also include software and per-rule bytes already counted above. */
+static bool shared_number(const char *s, uint64_t *value)
+{
+	char *end;
+	if (!s || *s < '0' || *s > '9')
+		return false;
+	errno = 0;
+	*value = strtoull(s, &end, 10);
+	return !errno && !*end;
+}
+
+static bool read_shared(FILE *fp)
+{
+	struct host *h;
+	struct client *c;
+	char line[128];
+
+	if (!fgets(line, sizeof(line), fp) ||
+	    strcmp(line, "version=1 mac ip upload_bytes download_bytes\n"))
+		return false;
+	avl_for_each_element(&hosts, h, avl)
+		memset(h->shared.pending, 0, sizeof(h->shared.pending));
+	avl_for_each_element(&clients, c, avl)
+		memset(c->shared.pending, 0, sizeof(c->shared.pending));
+
+	while (fgets(line, sizeof(line), fp)) {
+		struct address address;
+		struct ether_addr mac;
+		uint64_t bytes[2];
+		char *p = strchr(line, '\n');
+		if (!p)
+			return false;
+		*p = 0;
+		p = line;
+		char *id = strsep(&p, " ");
+		char *ip = strsep(&p, " ");
+		if (strlen(id) != 17 || !ether_aton_r(id, &mac) || !ip ||
+		    !shared_number(strsep(&p, " "), &bytes[0]) ||
+		    !shared_number(p, &bytes[1]))
+			return false;
+		/* MAC-only rows cover endpoints without an IP, never their children. */
+		c = NULL;
+		if (strcmp(ip, "-")) {
+			if (!parse_address(ip, &address))
+				return false;
+			c = avl_find_element(&clients, &address, c, avl);
+		}
+		h = get_host(mac.ether_addr_octet, true);
+		if (!h)
+			continue;
+		for (int i = 0; i < 2; i++) {
+			if (bytes[i] > UINT64_MAX - h->shared.pending[i])
+				return false;
+			h->shared.pending[i] += bytes[i];
+			if (c && !memcmp(c->mac, h->mac, 6))
+				c->shared.pending[i] += bytes[i];
+		}
+	}
+	if (ferror(fp))
+		return false;
+
+	/* Commit only complete snapshots. The kernel owns these boot totals.
+	 * Keep them out of the conntrack checkpoint across rpcd reloads. */
+	avl_for_each_element(&hosts, h, avl) {
+		for (int i = 0; i < 2; i++) {
+			if (h->shared.pending[i] < h->shared.last[i])
+				h->total[i] += h->shared.last[i]; /* module reset */
+			h->shared.last[i] = h->shared.pending[i];
+		}
+	}
+	avl_for_each_element(&clients, c, avl) {
+		for (int i = 0; i < 2; i++) {
+			uint64_t total = c->shared.pending[i];
+			if (shared_ready && c->warm && total >= c->shared.last[i])
+				c->bytes[i] += total - c->shared.last[i];
+			c->shared.last[i] = total;
+		}
+	}
+	return true;
+}
+
+static void sample_shared(void)
+{
+	FILE *fp = fopen(SHARED_FILE, "r");
+	if (!fp) {
+		if (shared_ready)
+			incomplete = true;
+		shared_ready = false;
+		return;
+	}
+	shared_ready = read_shared(fp);
+	if (!shared_ready)
+		incomplete = true;
+	fclose(fp);
+}
+
+static uint64_t host_bytes(const struct host *h, int dir)
+{
+	return h->total[dir] + h->shared.last[dir];
+}
+
 /* Weight by actual elapsed time, not an average of rounded sample rates. */
 static void update_rate(struct client *c, uint64_t elapsed)
 {
@@ -567,6 +678,7 @@ static void update_rate(struct client *c, uint64_t elapsed)
 static void finish_dump(void)
 {
 	struct host *h;
+	sample_shared();
 	avl_for_each_element(&hosts, h, avl) {
 		h->connections = h->pending_connections;
 		h->routed_connections = h->pending_routed_connections;
@@ -748,7 +860,7 @@ static int get_rates(struct ubus_context *ctx, struct ubus_object *obj,
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 	blob_buf_init(&result, 0);
-	blobmsg_add_string(&result, "source", "conntrack");
+	blobmsg_add_string(&result, "source", shared_ready ? "conntrack+flowtable_shared" : "conntrack");
 	blobmsg_add_u64(&result, "started_ms", started);
 	blobmsg_add_u8(&result, "incomplete", incomplete);
 	blobmsg_add_u32(&result, "interval_ms", SAMPLE_MS);
@@ -784,7 +896,7 @@ static int get_rates(struct ubus_context *ctx, struct ubus_object *obj,
 		char mac[18];
 		snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
 		         host->mac[0], host->mac[1], host->mac[2], host->mac[3], host->mac[4], host->mac[5]);
-		blobmsg_add_u64(&result, mac, host->total[0] + host->total[1]);
+		blobmsg_add_u64(&result, mac, host_bytes(host, 0) + host_bytes(host, 1));
 	}
 	blobmsg_close_table(&result, totals);
 
@@ -795,8 +907,8 @@ static int get_rates(struct ubus_context *ctx, struct ubus_object *obj,
 		snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
 		         host->mac[0], host->mac[1], host->mac[2], host->mac[3], host->mac[4], host->mac[5]);
 		void *entry = blobmsg_open_table(&result, mac);
-		blobmsg_add_u64(&result, "upload", host->total[0]);
-		blobmsg_add_u64(&result, "download", host->total[1]);
+		blobmsg_add_u64(&result, "upload", host_bytes(host, 0));
+		blobmsg_add_u64(&result, "download", host_bytes(host, 1));
 		blobmsg_close_table(&result, entry);
 	}
 	blobmsg_close_table(&result, traffic);
@@ -837,6 +949,8 @@ int rpc_luci_traffic_init(struct ubus_context *ctx)
 		avl_init(&hosts, mac_cmp, false, NULL);
 		started = now_ms();
 		load_state();
+		/* A restored host is visible before the first netlink dump completes. */
+		sample_shared();
 		timer.cb = sample_timer;
 		initialized = true;
 		uloop_timeout_set(&timer, 1);
