@@ -12,10 +12,10 @@ function write_keepalive(section_id, value) {
 	    i = parseInt(i_opt?.[0]?.formvalue(section_id), 10);
 
 	if (isNaN(i))
-		i = 1;
+		i = 5;
 
 	if (isNaN(f))
-		f = (i == 1) ? null : 5;
+		f = (i == 5) ? null : 5;
 
 	if (f !== null)
 		uci.set('network', section_id, 'keepalive', '%d %d'.format(f, i));
@@ -89,7 +89,7 @@ return network.registerProtocol('pppoe', {
 		};
 
 		o = s.taboption('advanced', form.Value, '_keepalive_interval', _('LCP echo interval'), _('Send LCP echo requests at the given interval in seconds, only effective in conjunction with failure threshold'));
-		o.placeholder = '1';
+		o.placeholder = '5';
 		o.datatype    = 'and(uinteger,min(1))';
 		o.write       = write_keepalive;
 		o.remove      = write_keepalive;
