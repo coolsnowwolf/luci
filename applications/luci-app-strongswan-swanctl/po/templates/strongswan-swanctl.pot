@@ -206,6 +206,10 @@ msgstr ""
 msgid "Authority"
 msgstr ""
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:318
+msgid "Auto tries SOE packet offload first and allows software fallback."
+msgstr ""
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/general.js:235
 msgid "Base URI for the Hash and URL feature of IKEv2."
 msgstr ""
@@ -621,7 +625,7 @@ msgstr ""
 msgid "Either a subnet in CIDR notation or an address range can be given."
 msgstr ""
 
-#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:356
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:304
 msgid "Enable Hardware offload"
 msgstr ""
 
@@ -726,7 +730,7 @@ msgstr ""
 msgid "Grant access to luci-app-strongswan-swanctl"
 msgstr ""
 
-#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:355
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:303
 msgid "H/W Offload"
 msgstr ""
 
@@ -1371,6 +1375,12 @@ msgstr ""
 msgid ""
 "PRF Algorithm must be configured when using an Authenticated Encryption "
 "Algorithm"
+msgstr ""
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:319
+msgid ""
+"Packet Offload requires SOE support. If offload fails, the CHILD_SA cannot "
+"be established."
 msgstr ""
 
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/strongswan.js:27
@@ -2238,6 +2248,10 @@ msgstr ""
 msgid "You are responsible for maintaining compatibility!"
 msgstr ""
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:320
+msgid "auto (recommended)"
+msgstr ""
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:662
 msgid "both"
 msgstr ""
@@ -2255,12 +2269,20 @@ msgstr ""
 msgid "deprecated"
 msgstr ""
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:323
+msgid "no (disabled)"
+msgstr ""
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:114
 msgid "none"
 msgstr ""
 
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/general.js:155
 msgid "or"
+msgstr ""
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:321
+msgid "packet (Packet Offload)"
 msgstr ""
 
 #: applications/luci-app-strongswan-swanctl/root/usr/share/luci/menu.d/luci-app-strongswan-swanctl.json:3
@@ -2274,4 +2296,8 @@ msgstr ""
 
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:301
 msgid "unknown error"
+msgstr ""
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:322
+msgid "yes (Crypto Offload only, unsupported by SOE)"
 msgstr ""

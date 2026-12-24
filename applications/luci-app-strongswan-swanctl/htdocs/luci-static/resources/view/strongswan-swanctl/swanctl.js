@@ -8,6 +8,7 @@
 'require fs';
 
 const {
+	SectionMultiValue,
 	swanctlDescr,
 	validateTimeFormat,
 	multiValueSectionTooltip,
@@ -379,7 +380,7 @@ return view.extend({
 		o.placeholder = '%any';
 		o.modalonly = true;
 
-		o = s.taboption('general', form.MultiValue, 'crypto_proposal', _('Crypto Proposal'),
+		o = s.taboption('general', SectionMultiValue, 'crypto_proposal', _('Crypto Proposal'),
 			swanctlDescr(_('List of IKE (phase 1) proposals to use for authentication') + '<br />' +
 			_('If none is selected, the default proposals of strongSwan are used.'),
 				'connections.<conn>.proposals'));
@@ -402,7 +403,7 @@ return view.extend({
 		o.tooltipicon = '⚠️';
 		o.rmempty = true;
 
-		o = s.taboption('general', form.MultiValue, 'child', _('Children'),
+		o = s.taboption('general', SectionMultiValue, 'child', _('Children'),
 			swanctlDescr(_('The Children containing the ESP (phase 2) section'), 'connections.<conn>.children.<child>'));
 		o.load = function (section_id) {
 			this.keylist = [];
@@ -578,7 +579,7 @@ return view.extend({
 		o.datatype = 'ipaddr';
 		o.modalonly = true;
 
-		o = s.taboption('advanced', form.MultiValue, 'pools', _('Pools'),
+		o = s.taboption('advanced', SectionMultiValue, 'pools', _('Pools'),
 			swanctlDescr(_('Pools from which virtual IP addresses and configuration attributes are assigned to the remote peers.') + '<br />' +
 			_('Pools can be defined on the Pools & Authorities page.'),
 				'connections.<conn>.pools'));

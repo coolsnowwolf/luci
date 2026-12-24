@@ -25,7 +25,8 @@
 			},
 			"ubus": {
 				"luci.swanctl": [ "list-algs", "map-conns", "read-log" ],
-				"service": [ "list" ]
+				"service": [ "list" ],
+				"system": [ "board" ]
 			},
 			"uci": [ "ipsec" ]
 		},

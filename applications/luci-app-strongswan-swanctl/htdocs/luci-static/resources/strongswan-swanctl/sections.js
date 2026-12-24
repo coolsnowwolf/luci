@@ -2,6 +2,7 @@
 'require baseclass';
 'require form';
 'require fs';
+'require rpc';
 'require uci';
 'require ui';
 
@@ -68,6 +69,14 @@ function markDescription() {
 		_('Leave empty to not set a mark.')
 	].join('<br />');
 }
+
+// A fresh configuration may have no proposals, pools or children yet.
+// ui.Dropdown expects a choices object even when the list is empty.
+const SectionMultiValue = form.MultiValue.extend({
+	transformChoices() {
+		return this.super('transformChoices', []) ?? {};
+	}
+});
 
 /**
  * Tooltip for a form.MultiValue whose choices are sections of another type.
@@ -253,7 +262,7 @@ function addChildNetworkOptions(s, extra, proposal) {
  * only if these dependencies are met as well.
  */
 function addChildProposalOption(s, option, extra) {
-	const o = s.taboption('general', form.MultiValue, option,
+	const o = s.taboption('general', SectionMultiValue, option,
 		_('Crypto Proposal (Phase 2)'),
 		swanctlDescr(_('List of ESP (phase two) proposals. Only Proposals with checked ESP flag are selectable') + '<br />' +
 		_('If none is selected, the default proposals of strongSwan are used.'),
@@ -281,6 +290,50 @@ function addChildProposalOption(s, option, extra) {
 		o.modalonly = true;
 		o.depends(Object.assign({}, extra));
 	}
+}
+
+const callSystemBoard = rpc.declare({
+	object: 'system',
+	method: 'board',
+	expect: { release: {} }
+});
+
+function addOffloadOption(s) {
+	const key = 'connections.<conn>.children.<child>.hw_offload';
+	const o = s.taboption('advanced', form.ListValue, 'hw_offload', _('H/W Offload'),
+		swanctlDescr(_('Enable Hardware offload'), key));
+	o.optional = true;
+	o.modalonly = true;
+
+	// Query once per form, but keep legacy choices local to the edited child.
+	let board;
+	o.renderWidget = async function (section_id, option_index, value) {
+		board ??= L.resolveDefault(callSystemBoard(), {});
+		const release = await board;
+		this.keylist = [];
+		this.vallist = [];
+
+		if (release?.target === 'airoha/an7581') {
+			this.description = swanctlDescr(
+				_('Auto tries SOE packet offload first and allows software fallback.') + '<br />' +
+				_('Packet Offload requires SOE support. If offload fails, the CHILD_SA cannot be established.'), key);
+			this.value('auto', _('auto (recommended)'));
+			this.value('packet', _('packet (Packet Offload)'));
+			this.value('yes', _('yes (Crypto Offload only, unsupported by SOE)'));
+			this.value('no', _('no (disabled)'));
+		}
+		else {
+			this.value('yes');
+			this.value('no');
+			this.value('auto');
+		}
+
+		// Keep explicit UCI values even if the board query failed.
+		if ((value === 'packet' || value === 'crypto') && !this.keylist.includes(value))
+			this.value(value);
+
+		return form.ListValue.prototype.renderWidget.apply(this, arguments);
+	};
 }
 
 /**
@@ -352,13 +405,7 @@ function addChildOptions(s) {
 	o.rmempty = true;
 	o.modalonly = true;
 
-	o = s.taboption('advanced', form.ListValue, 'hw_offload', _('H/W Offload'),
-		swanctlDescr(_('Enable Hardware offload'), 'connections.<conn>.children.<child>.hw_offload'));
-	o.value('yes');
-	o.value('no');
-	o.value('auto');
-	o.optional = true;
-	o.modalonly = true;
+	addOffloadOption(s);
 
 	o = s.taboption('expert', form.Value, 'rand_time', _('Random Time'),
 		swanctlDescr(_('Time range from which to choose a random value to subtract from the rekey time.') + '<br />' +
@@ -792,6 +839,7 @@ function preventReferencedRemove(s, option, types) {
 }
 
 return baseclass.extend({
+	SectionMultiValue: SectionMultiValue,
 	swanctlDescr: swanctlDescr,
 	validateTimeFormat: validateTimeFormat,
 	validateMark: validateMark,

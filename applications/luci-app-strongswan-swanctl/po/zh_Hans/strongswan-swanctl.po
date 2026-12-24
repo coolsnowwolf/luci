@@ -220,6 +220,10 @@ msgstr "认证方式"
 msgid "Authority"
 msgstr "Authority"
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:318
+msgid "Auto tries SOE packet offload first and allows software fallback."
+msgstr "auto 优先尝试 SOE 整包卸载，无法卸载时可回退到软件处理。"
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/general.js:235
 msgid "Base URI for the Hash and URL feature of IKEv2."
 msgstr "IKEv2 哈希和 URL 特性的基 URI."
@@ -639,7 +643,7 @@ msgstr "每个部分对应一轮身份认证。"
 msgid "Either a subnet in CIDR notation or an address range can be given."
 msgstr "可以给 CIDR 表示的子网或一个地址段。"
 
-#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:356
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:304
 msgid "Enable Hardware offload"
 msgstr "启用硬件卸载 (Hardware Offload)"
 
@@ -744,7 +748,7 @@ msgstr "有错误的一般控制流（默认）"
 msgid "Grant access to luci-app-strongswan-swanctl"
 msgstr "授予 luci-app-strongswan-swanctl 的权限"
 
-#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:355
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:303
 msgid "H/W Offload"
 msgstr "硬件卸载"
 
@@ -1395,6 +1399,12 @@ msgid ""
 "PRF Algorithm must be configured when using an Authenticated Encryption "
 "Algorithm"
 msgstr "使用经过身份验证的加密算法 (AEAD) 时，必须配置 PRF 算法"
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:319
+msgid ""
+"Packet Offload requires SOE support. If offload fails, the CHILD_SA cannot "
+"be established."
+msgstr "packet 强制使用 SOE 整包卸载，卸载失败时无法建立 CHILD_SA。"
 
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/strongswan.js:27
 msgid "Packet encoding/decoding encryption/decryption operations"
@@ -2267,6 +2277,10 @@ msgstr "在输入和输出接口上设置的 XFRM 接口 ID"
 msgid "You are responsible for maintaining compatibility!"
 msgstr "你负责维护兼容性！"
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:320
+msgid "auto (recommended)"
+msgstr "auto（推荐）"
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:662
 msgid "both"
 msgstr "两者"
@@ -2284,6 +2298,10 @@ msgstr "默认"
 msgid "deprecated"
 msgstr "不建议使用 (弃用)"
 
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:323
+msgid "no (disabled)"
+msgstr "no（关闭）"
+
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:114
 msgid "none"
 msgstr "none"
@@ -2291,6 +2309,10 @@ msgstr "none"
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/general.js:155
 msgid "or"
 msgstr "或"
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:321
+msgid "packet (Packet Offload)"
+msgstr "packet（整包卸载）"
 
 #: applications/luci-app-strongswan-swanctl/root/usr/share/luci/menu.d/luci-app-strongswan-swanctl.json:3
 #: applications/luci-app-strongswan-swanctl/root/usr/share/luci/menu.d/luci-app-strongswan-swanctl.json:72
@@ -2304,3 +2326,7 @@ msgstr "strongSwan 状态"
 #: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/view/strongswan-swanctl/swanctl.js:301
 msgid "unknown error"
 msgstr "未知错误"
+
+#: applications/luci-app-strongswan-swanctl/htdocs/luci-static/resources/strongswan-swanctl/sections.js:322
+msgid "yes (Crypto Offload only, unsupported by SOE)"
+msgstr "yes（仅加密卸载，SOE 不支持）"
