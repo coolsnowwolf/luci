@@ -93,7 +93,22 @@ end
 
 local inits, attr = {}
 
-for f in fs.glob("/tmp/upload/*") do
+-- luci-lib-fs >= 23.05 returns a table from fs.glob(), while older
+-- LuCI returns an iterator function. Support both.
+local function glob_files(pattern)
+	local g = fs.glob(pattern)
+	local t = {}
+	if type(g) == "table" then
+		t = g
+	elseif type(g) == "function" then
+		for f in g do
+			t[#t + 1] = f
+		end
+	end
+	return t
+end
+
+for _, f in ipairs(glob_files("/tmp/upload/*")) do
 	attr = fs.stat(f)
 	if attr then
 		inits[#inits + 1] = {
