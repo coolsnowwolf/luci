@@ -4,7 +4,7 @@
 -#}
 
 {%
-	import { access } from 'fs';
+	import { access, lsdir } from 'fs';
 	import { cursor } from 'uci';
 
 	const wizard_request = ctx.request_path ?? [];
@@ -20,6 +20,10 @@
 		wizard_pending = (wizard_uci.get('wizard', 'config', 'finished') != '1');
 	}
 
+	// Avoid probing optional modules over HTTP on every navigation.
+	const resdir = http.getenv("DOCUMENT_ROOT") + resource;
+	const protocols = ctx.authsession ? lsdir(resdir + '/protocol') : null;
+
 	include(`themes/${theme}/header`);
 -%}
 
@@ -34,6 +38,8 @@
 	L = new LuCI({{ replace(`${ {
 		media          : media,
 		resource       : resource,
+		protocol_files : protocols ? filter(protocols, p => match(p, /^[a-zA-Z0-9_-]+\.js$/)) : null,
+		has_dsl_view   : !!access(resdir + '/view/status/include/50_dsl.js'),
 		scriptname     : http.getenv("SCRIPT_NAME"),
 		pathinfo       : http.getenv("PATH_INFO"),
 		documentroot   : http.getenv("DOCUMENT_ROOT"),

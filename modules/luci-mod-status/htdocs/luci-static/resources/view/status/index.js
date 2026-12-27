@@ -267,6 +267,9 @@ return view.extend({
 		];
 
 		return Promise.all(includeModules.map(L.bind(function(spec) {
+			if (spec.name === 'view.status.include.50_dsl' && L.env.has_dsl_view === false)
+				return null;
+
 			if (spec.deferFirstLoad)
 				return this.wrapDeferredInclude(spec);
 

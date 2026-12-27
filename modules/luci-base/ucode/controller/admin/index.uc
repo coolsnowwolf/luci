@@ -122,17 +122,25 @@ return {
 	},
 
 	action_translations: function(reqlang) {
+		if (index(http.getenv('QUERY_STRING') || '', 'v=') == 0)
+			http.header('Cache-Control', 'private, max-age=86400');
+
 		if (reqlang != null && reqlang != dispatcher.lang) {
 			load_catalog(reqlang, '/usr/lib/lua/luci/i18n');
 			change_catalog(reqlang);
 		}
 
 		http.prepare_content('application/javascript; charset=UTF-8');
-		http.write('window.TR={');
-
-		get_translations((key, val) => http.write(sprintf('"%08x":%J,', key, val)));
-
-		http.write('};');
+		let chunk = [ 'window.TR={' ];
+		get_translations((key, val) => {
+			push(chunk, sprintf('"%08x":%J,', key, val));
+			if (length(chunk) >= 256) {
+				http.write(join('', chunk));
+				chunk = [];
+			}
+		});
+		push(chunk, '};');
+		http.write(join('', chunk));
 	},
 
 	action_logout: function() {

@@ -129,6 +129,9 @@ function getProtocolHandlers() {
 		Object.assign(_protospecs, protos);
 
 		return Promise.all(Object.keys(protos).map(function(p) {
+			if (Array.isArray(L.env.protocol_files) && !L.env.protocol_files.includes(p + '.js'))
+				return;
+
 			return Promise.resolve(L.require('protocol.%s'.format(p))).catch(function(err) {
 				if (L.isObject(err) && err.name != 'NetworkError')
 					L.error(err);

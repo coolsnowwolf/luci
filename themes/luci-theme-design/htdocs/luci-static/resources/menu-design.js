@@ -52,6 +52,14 @@ return baseclass.extend({
 	},
 
 	resolveFirewallMenuTarget: function() {
+		var key = 'design.menu.fw-target';
+		try {
+			var cached = JSON.parse(sessionStorage.getItem(key));
+			if (cached && cached.expires > Date.now())
+				return Promise.resolve(cached.target);
+		}
+		catch (e) {}
+
 		return L.resolveDefault(fs.exec_direct('/usr/sbin/nft', [ '--terse', '--json', 'list', 'ruleset' ], 'json'), null).then(function(nft) {
 			var hasTables = false;
 
@@ -65,7 +73,13 @@ return baseclass.extend({
 				}
 			}
 
-			return hasTables ? null : 'admin/status/nftables/iptables';
+			var target = hasTables ? null : 'admin/status/nftables/iptables';
+			try {
+				sessionStorage.setItem(key, JSON.stringify({ target: target, expires: Date.now() + 60000 }));
+			}
+			catch (e) {}
+
+			return target;
 		});
 	},
 

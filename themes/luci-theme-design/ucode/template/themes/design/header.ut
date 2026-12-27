@@ -42,7 +42,7 @@
 		}
 	}
 
-	const theme_rev = `${version?.luciversion ?? 'dev'}-design-7.2-r20261217`;
+	const theme_rev = `${version?.luciversion ?? 'dev'}-design-7.2-r20261227-${pkgs_update_time}`;
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -166,7 +166,7 @@
 {% if (node?.css): %}
 <link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
 {% endif %}
-<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ theme_rev }}"></script>
 <script src="{{ resource }}/cbi.js?v={{ theme_rev }}"></script>
 {% if (css): %}
 <style title="text/css">{{ css }}</style>
