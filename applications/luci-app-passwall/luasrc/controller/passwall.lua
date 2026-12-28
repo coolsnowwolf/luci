@@ -882,10 +882,12 @@ function app_update()
 		result = api.to_download_progress(appname, id, http.formvalue("total_size"))
 	elseif task == "install" then
 		if not luci.dispatcher.test_post_security() then return end
-		result = api.to_install_self(id, http.formvalue("force"))
+		local packages = jsonParse(http.formvalue("packages") or "[]")
+		result = api.to_install_self(id, http.formvalue("force"), packages)
 	else
-		local part = http.formvalue("part") == "2" and "2" or "1"
-		result = api.to_download(appname, http.formvalue("url"), http.formvalue("size"), id .. part, part == "2")
+		local part = http.formvalue("part") or ""
+		if not part:match("^[1-9]%d*$") then http_write_json({code = 1}); return end
+		result = api.to_download(appname, http.formvalue("url"), http.formvalue("size"), id .. "." .. part, part ~= "1")
 	end
 	http_write_json(result)
 end
@@ -1003,11 +1005,11 @@ function restore_backup()
 			uci:revert(c_config)
 			uci:revert(api.s_config)
 			luci.sys.call("echo '' > /tmp/log/passwall.log")
-			api.log(" * PassWall 备份文件上传成功…")
+			api.log(0, "PassWall " .. api.i18n.translate("Configuration file uploaded successfully…"))
 			local version_file = "passwall-version"
 			local version = luci.sys.exec("tar -xOf " .. file_path .. " " .. version_file .. " 2>/dev/null"):match("^%s*(.-)%s*$")
 			if version and version ~= "" then
-				api.log(" * 备份文件由 PassWall " .. version .. " 生成。")
+				api.log(0, api.i18n.translatef("Backup created by PassWall %s.", version))
 			end
 			local temp_dir = '/tmp/passwall_bak'
 			luci.sys.call("mkdir -p " .. temp_dir)
@@ -1022,8 +1024,8 @@ function restore_backup()
 					end
 				end
 				if type == "all" or type == "client" then
-					api.log(" * PassWall 备份还原成功…")
-					api.log(" * 重启 PassWall 服务中…\n")
+					api.log(0, "PassWall " .. api.i18n.translate("Configuration restored successfully…"))
+					api.log(0, "PassWall " .. api.i18n.translate("Service restarting…") .. "\n")
 					api.sh_uci_set(c_config, "@global[0]", "flush_set", "1", true)
 					luci.sys.call('/etc/init.d/passwall restart > /dev/null 2>&1 &')
 				end
@@ -1032,7 +1034,7 @@ function restore_backup()
 				end
 				result = { status = "success", message = "Upload completed", path = file_path }
 			else
-				api.log(" * PassWall 备份文件解压失败，请重试！")
+				api.log(0, "PassWall " .. api.i18n.translate("Configuration file decompression failed, please try again!"))
 				result = { status = "error", message = "Decompression failed" }
 			end
 			api.remove(temp_dir)
@@ -1062,9 +1064,9 @@ function reset_config()
 			for _, f in ipairs(files) do
 				luci.sys.call("cp -f /usr/share/passwall/rules/" .. f .. " /etc/passwall/rules/" .. f)
 			end
-			api.log(" * 恢复默认配置成功。")
+			api.log(0, api.i18n.translate("Restored the default configuration."))
 		else
-			api.log(" * 找不到默认配置文件，重置失败！")
+			api.log(0, api.i18n.translate("Default configuration file not found. Reset failed."))
 		end
 	elseif type == "server" then
 		uci:revert(api.s_config)
