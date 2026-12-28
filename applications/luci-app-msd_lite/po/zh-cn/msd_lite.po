@@ -1,0 +1,69 @@
+msgid "This lightweight version of Multi Stream daemon (msd) Program for organizing IP TV streaming on the network via HTTP"
+msgstr "轻量版的 Multi Stream daemon (msd) Lite ,代替 UDPXY 将 IPTV 流转换为内网的 HTTP 协议服务器"
+
+msgid "Source Interface VLAN"
+msgstr "上游VLAN接口"
+
+msgid "Must an IPv4 address"
+msgstr "必须是 IPv4 地址"
+
+msgid "Max CPU threads"
+msgstr "最大 CPU 并发线程"
+
+msgid "Auto Threads"
+msgstr "自动 （CPU线程数）"
+
+msgid "Auto Threads"
+msgstr "自动 （CPU线程数）"
+
+msgid "IGMP Rejoin Time"
+msgstr "IGMP 重新协商时间（秒）"
+
+msgid "Multi Stream daemon (msd) / rtp2httpd for IPTV streaming on the network via HTTP"
+msgstr "Multi Stream daemon (msd) Lite / rtp2httpd ,将 IPTV 流转换为 HTTP 协议服务器"
+
+msgid "Program Select"
+msgstr "主程序选择"
+
+msgid "Buffer Size"
+msgstr "缓存大小"
+
+msgid "Open Web Player"
+msgstr "打开Web IPTV播放器"
+
+msgid "Open Status Page"
+msgstr "打开统计页面"
+
+
+msgid "FCC server"
+msgstr "FCC 服务器"
+
+msgid "IPv4 address and UDP port for fast channel change in the rtp2httpd playlist. Leave empty to use only per-channel FCC settings."
+msgstr "填写 IPv4 地址和 UDP 端口，为 rtp2httpd 播放列表中的频道启用快速换台。留空时仅使用频道自身的 FCC 设置。"
+
+msgid "Enter an IPv4 address and a port from 1 to 65535."
+msgstr "请输入 IPv4 地址和 1 至 65535 的端口。"
+
+msgid "FCC protocol"
+msgstr "FCC 协议"
+
+msgid "Automatic by server port"
+msgstr "按服务器端口自动选择"
+
+msgid "Telecom / ZTE / FiberHome"
+msgstr "电信 / 中兴 / 烽火"
+
+msgid "Huawei"
+msgstr "华为"
+
+msgid "FCC upstream interface"
+msgstr "FCC 单播上游接口"
+
+msgid "Leave empty to use the upstream interface above."
+msgstr "留空时沿用上面的上游 VLAN 接口。"
+
+msgid "Enable FCC"
+msgstr "启用 FCC"
+
+msgid "Enable carrier-grade FCC (Fast Channel Change) for fast channel switching"
+msgstr "运营商级的 Fast Channel Change 快速换台协议"

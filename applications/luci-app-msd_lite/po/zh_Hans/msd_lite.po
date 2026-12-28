@@ -1,138 +1,100 @@
 msgid ""
 msgstr ""
-"Content-Type: text/plain; charset=UTF-8\n"
-"Project-Id-Version: PACKAGE VERSION\n"
-"Last-Translator: Automatically generated\n"
-"Language-Team: none\n"
-"Language: zh-Hans\n"
+"Project-Id-Version: luci-app-msd_lite\n"
+"PO-Revision-Date: 2026-04-10 00:00+0800\n"
+"Last-Translator: Codex\n"
+"Language-Team: Chinese (Simplified)\n"
 "MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Language: zh_Hans\n"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:18
-msgid "Add instance"
-msgstr "添加实例"
+msgid "This lightweight version of Multi Stream daemon (msd) Program for organizing IP TV streaming on the network via HTTP"
+msgstr "轻量版的 Multi Stream daemon (msd) Lite，可替代 UDPXY 将 IPTV 流转换为内网 HTTP 协议服务"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:34
-msgid "Alert"
-msgstr "警报"
+msgid "Source Interface VLAN"
+msgstr "上游 VLAN 接口"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:22
-msgid "Bind address"
-msgstr "绑定地址"
+msgid "Must an IPv4 address"
+msgstr "必须是 IPv4 地址"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:48
-msgid "Bind threads to CPUs"
-msgstr "绑定线程到 CPU"
+msgid "Max CPU threads"
+msgstr "最大 CPU 并发线程"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:35
-msgid "Critical"
-msgstr "严重"
+msgid "Auto Threads"
+msgstr "自动（CPU 线程数）"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:40
-msgid "Debug"
-msgstr "调试"
+msgid "IGMP Rejoin Time"
+msgstr "IGMP 重新协商时间（秒）"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:50
-msgid "Disconnect slow clients"
-msgstr "断开慢速客户端"
+msgid "Multi Stream daemon (msd) / rtp2httpd for IPTV streaming on the network via HTTP"
+msgstr "Multi Stream daemon (msd) Lite / rtp2httpd，将 IPTV 流转换为 HTTP 协议服务器"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:72
-msgid "Do IGMP/MLD leave+join every X seconds. Leave <em>0</em> to disable."
-msgstr "每隔 X 秒执行 IGMP/MLD 退出重进。设置为 <em>0</em> 以禁用。"
+msgid "Program Select"
+msgstr "主程序选择"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:33
-msgid "Emergency"
-msgstr "紧急"
+msgid "Buffer Size"
+msgstr "缓存大小"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:20
-msgid "Enable"
+msgid "Open Web Player"
+msgstr "打开 Web IPTV 播放器"
+
+msgid "Open Status Page"
+msgstr "打开统计页面"
+
+msgid "Enabled"
 msgstr "启用"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:36
-msgid "Error"
-msgstr "错误"
+msgid "MSD Lite"
+msgstr "MSD Lite"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:27
-msgid "For multicast receive."
-msgstr "用于接收组播流。"
+msgid "rtp2httpd"
+msgstr "rtp2httpd"
 
-#: applications/luci-app-msd_lite/root/usr/share/rpcd/acl.d/luci-app-msd_lite.json:3
-msgid "Grant UCI access for luci-app-msd_lite"
-msgstr "授予 luci-app-msd_lite 访问 UCI 配置的权限。"
+msgid "Port"
+msgstr "端口"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:71
-msgid "IGMP/MLD rejoin time"
-msgstr "IGMP/MLD 重新加入时间"
+msgid "0 = auto"
+msgstr "0 = 自动"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:39
-msgid "Info"
-msgstr "信息"
+msgid "0 = off"
+msgstr "0 = 关闭"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:44
-msgid "Leave 0 or <em>empty</em> to auto detect."
-msgstr "保留为 0 或<em>留空</em>以自动检测。"
+msgid "Base Setting"
+msgstr "基本设置"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:31
-msgid "Log level"
-msgstr "日志级别"
+msgid "IPTV RTP/UDP/RTSP"
+msgstr "IPTV RTP/UDP/RTSP"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:12
-#: applications/luci-app-msd_lite/root/usr/share/luci/menu.d/luci-app-msd_lite.json:3
-msgid "Multi Stream daemon Lite"
-msgstr "组播转换"
+msgid "FCC server"
+msgstr "FCC 服务器"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:62
-msgid "Multicast receive socket buffer size."
-msgstr "组播接收套接字缓冲区大小。"
+msgid "IPv4 address and UDP port for fast channel change in the rtp2httpd playlist. Leave empty to use only per-channel FCC settings."
+msgstr "填写 IPv4 地址和 UDP 端口，为 rtp2httpd 播放列表中的频道启用快速换台。留空时仅使用频道自身的 FCC 设置。"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:67
-msgid "Multicast receive timeout."
-msgstr "组播接收超时。"
+msgid "Enter an IPv4 address and a port from 1 to 65535."
+msgstr "请输入 IPv4 地址和 1 至 65535 的端口。"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:38
-msgid "Notice"
-msgstr "注意"
+msgid "FCC protocol"
+msgstr "FCC 协议"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:52
-msgid "Pre cache size"
-msgstr "预缓存大小"
+msgid "Automatic by server port"
+msgstr "按服务器端口自动选择"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:61
-msgid "Receive buffer size"
-msgstr "接收缓冲区大小"
+msgid "Telecom / ZTE / FiberHome"
+msgstr "电信 / 中兴 / 烽火"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:66
-msgid "Receive timeout"
-msgstr "接收超时"
+msgid "Huawei"
+msgstr "华为"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:56
-msgid "Ring buffer size"
-msgstr "环形缓冲区大小"
+msgid "FCC upstream interface"
+msgstr "FCC 单播上游接口"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:26
-msgid "Source interface"
-msgstr "源接口"
+msgid "Leave empty to use the upstream interface above."
+msgstr "留空时沿用上面的上游 VLAN 接口。"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:57
-msgid "Stream receive ring buffer size."
-msgstr "流接收环形缓冲区大小。"
+msgid "Enable FCC"
+msgstr "启用 FCC"
 
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:13
-msgid ""
-"The lightweight version of Multi Stream daemon (msd) Program for organizing "
-"IP TV streaming on the network via HTTP."
-msgstr ""
-"Multi Stream daemon (msd) 程序的轻量级版本，用于通过 HTTP 管理网络上的 IP TV "
-"流。"
-
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:37
-msgid "Warning"
-msgstr "警告"
-
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:43
-msgid "Worker threads"
-msgstr "工作线程"
-
-#: applications/luci-app-msd_lite/htdocs/luci-static/resources/view/msd_lite.js:32
-msgid "syslog severity level."
-msgstr "系统日志级别。"
+msgid "Enable carrier-grade FCC (Fast Channel Change) for fast channel switching"
+msgstr "运营商级的 Fast Channel Change 快速换台协议"

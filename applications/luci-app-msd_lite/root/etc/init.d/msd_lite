@@ -1,0 +1,210 @@
+#!/bin/sh /etc/rc.common
+# Copyright (C) 2008-2022 OpenWrt.org
+
+START=99
+USE_PROCD=1
+
+gen_msd_conf() {
+		cat <<-EOF > /var/etc/msd_lite.conf
+<?xml version="1.0" encoding="utf-8"?>
+<msd>
+	<log>
+		<file>/var/log/msd_lite.log</file>
+	</log>
+
+	<threadPool>
+		<threadsCountMax>${threads}</threadsCountMax> <!-- 0 = auto -->
+		<fBindToCPU>yes</fBindToCPU> <!-- Bind threads to CPUs. -->
+		<fCacheGetTimeSyscall>yes</fCacheGetTimeSyscall> <!-- Cache gettime() syscalls.. -->
+		<timerGranularity>100</timerGranularity> <!-- 1/1000 sec -->
+	</threadPool>
+
+
+<!-- HTTP server -->
+	<HTTP>
+		<bindList>
+			<bind><address>0.0.0.0:>${port}</address><fAcceptFilter>y</fAcceptFilter></bind>
+			<bind><address>[::]:>${port}</address></bind>
+		</bindList>
+
+		<hostnameList> <!-- Host names for all bindings. -->
+			<hostname>*</hostname>
+		</hostnameList>
+	</HTTP>
+
+
+	<hubProfileList> <!-- Stream hub profiles templates. -->
+		<hubProfile>
+			<fDropSlowClients>no</fDropSlowClients> <!-- Disconnect slow clients. -->
+			<fSocketHalfClosed>no</fSocketHalfClosed> <!-- Enable shutdown(SHUT_RD) for clients. -->
+			<fSocketTCPNoDelay>yes</fSocketTCPNoDelay> <!-- Enable TCP_NODELAY for clients. -->
+			<fSocketTCPNoPush>yes</fSocketTCPNoPush> <!-- Enable TCP_NOPUSH / TCP_CORK for clients. -->
+			<precache>${buffer}</precache> <!-- Pre cache size. Can be overwritten by arg from user request. -->
+			<ringBufSize>1024</ringBufSize> <!-- Stream receive ring buffer size. Must be multiple of sndBlockSize. -->
+			<skt>
+				<sndBuf>512</sndBuf> <!-- Max send block size, apply to clients sockets only, must be > sndBlockSize. -->
+				<sndLoWatermark>64</sndLoWatermark>  <!-- Send block size. Must be multiple of 4. -->
+				<congestionControl>htcp</congestionControl> <!-- TCP_CONGESTION: this value replace/overwrite(!) all others cc settings: cc from http req args, http server settings, OS default -->
+			</skt>
+			<headersList> <!-- Custom HTTP headers (sended before stream). -->
+				<header>Pragma: no-cache</header>
+				<header>Content-Type: video/mpeg</header>
+				<header>ContentFeatures.DLNA.ORG: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000</header>
+				<header>TransferMode.DLNA.ORG: Streaming</header>
+			</headersList>
+		</hubProfile>
+	</hubProfileList>
+
+
+	<sourceProfileList> <!-- Stream source profiles templates. -->
+		<sourceProfile>
+			<skt>
+				<rcvBuf>512</rcvBuf> <!-- Multicast recv socket buf size. -->
+				<rcvLoWatermark>48</rcvLoWatermark> <!-- Actual cli_snd_block_min if polling is off. -->
+				<rcvTimeout>2</rcvTimeout> <!-- STATUS, Multicast recv timeout. -->
+			</skt>
+			<multicast> <!-- For: multicast-udp and multicast-udp-rtp. -->
+				<ifName>${source}</ifName> <!-- For multicast receive. -->
+				<rejoinTime>${rejointime}</rejoinTime> <!-- Do IGMP/MLD leave+join every X seconds. -->
+			</multicast>
+		</sourceProfile>
+	</sourceProfileList>
+</msd>
+		EOF
+}
+
+gen_fcc_playlist() {
+	local server="$1" protocol="$2" input="$3" output="$4"
+	local addresses tmp
+
+	addresses="$(ip -o -4 addr show | awk '{ split($4, addr, "/"); print addr[1] }')"
+	tmp="$(mktemp "${output}.XXXXXX")" || return 1
+	# Convert local relay URLs to direct inputs so rtp2httpd can attach FCC
+	# to the multicast service. Keep external HTTP and per-channel FCC intact.
+	if awk -v server="$server" -v protocol="$protocol" -v port="$port" -v addresses="$addresses" '
+		BEGIN {
+			if (server !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/)
+				exit 1
+			split(server, endpoint, ":")
+			if (endpoint[2] < 1 || endpoint[2] > 65535)
+				exit 1
+			split(endpoint[1], octets, ".")
+			for (i in octets)
+				if (octets[i] > 255)
+					exit 1
+			split(addresses, local_ip)
+			for (i in local_ip)
+				local_relay[local_ip[i] ":" port] = 1
+		}
+		{
+			line = $0
+			sub(/\r$/, "", line)
+			url = line
+			if (url ~ /^http:\/\//) {
+				split(url, part, "/")
+				if (local_relay[part[3]] && part[4] ~ /^(rtp|udp)$/)
+					url = part[4] "://" substr(url, length(part[3]) + length(part[4]) + 10)
+			}
+			if (url ~ /^(rtp|udp):\/\/(22[4-9]|23[0-9])\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+([@?]|$)/ &&
+			    url !~ /[?&]fcc=/) {
+				separator = index(url, "?") ? "&" : "?"
+				url = url separator "fcc=" server
+				if (protocol ~ /^(telecom|huawei)$/ && url !~ /[?&]fcc-type=/)
+					url = url "&fcc-type=" protocol
+				print url
+			} else {
+				print $0
+			}
+		}
+	' "$input" > "$tmp" && mv -f "$tmp" "$output"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	return 1
+}
+
+gen_rtp_conf() {
+	local playlist=/www/iptv.m3u
+	local fcc_playlist=/var/etc/msd_lite-fcc.m3u
+	local fcc_server fcc_type fcc_interface fcc_enabled fcc_default=0
+
+	config_get fcc_server config fcc_server
+	config_get fcc_type config fcc_type
+	config_get fcc_interface config fcc_interface
+	[ -n "$fcc_server$fcc_interface" ] && fcc_default=1
+	config_get_bool fcc_enabled config fcc_enabled "$fcc_default"
+	if [ "$fcc_enabled" = 0 ]; then
+		fcc_server=
+		fcc_interface=
+	fi
+	if [ -n "$fcc_server" ] && [ -r "$playlist" ]; then
+		if gen_fcc_playlist "$fcc_server" "$fcc_type" "$playlist" "$fcc_playlist"; then
+			playlist="$fcc_playlist"
+		else
+			logger -t msd_lite "Could not generate FCC playlist"
+		fi
+	fi
+
+		cat <<-EOF > /var/etc/msd_lite.conf
+[global]
+verbosity = 3
+maxclients = 20
+udpxy = yes
+workers = ${threads}
+upstream-interface = ${source}
+mcast-rejoin-interval = ${rejointime}
+buffer-pool-max-size = ${buffer}
+status-page-path = /status
+player-page-path = /player
+external-m3u = file://${playlist}
+		EOF
+		case "$fcc_interface" in
+			""|*[!a-zA-Z0-9_.-]*) ;;
+			*) printf 'upstream-interface-fcc = %s\n' "$fcc_interface" >> /var/etc/msd_lite.conf ;;
+		esac
+		cat <<-EOF >> /var/etc/msd_lite.conf
+[bind]
+* ${port}
+		EOF
+}
+
+start_service() {
+	config_load "msd_lite"
+	
+	config_get "type" "config" "type" "0"
+	config_get "port" "config" "port"
+	config_get "source" "config" "source"
+	config_get "threads" "config" "threads" "0"
+	config_get "buffer" "config" "buffer" "16384"
+	config_get "rejointime" "config" "rejointime" "0"
+	
+	local enable
+	config_get_bool enable config enable 0
+	lua /usr/share/msd_lite/firewall.lua "$enable" "$source" ||
+		logger -t msd_lite "Could not synchronize IPTV input rules"
+	
+	[ "${enable}" -gt 0 ] || return
+	
+	if [ "$type" == "0" ]; then
+    PROG=/usr/bin/msd_lite
+    gen_msd_conf
+  else
+    PROG=/usr/bin/rtp2httpd
+    gen_rtp_conf
+	fi
+	
+	procd_open_instance
+	procd_set_param pidfile /var/run/msd_lite.pid
+	procd_set_param command $PROG -c /var/etc/msd_lite.conf
+	procd_set_param respawn
+	procd_close_instance
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "msd_lite"
+}

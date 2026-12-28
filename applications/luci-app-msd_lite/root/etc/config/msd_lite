@@ -1,0 +1,10 @@
+
+config msd_lite 'config'
+	option source 'eth2'
+	option port '7088'
+	option log_file '/tmp/msd.log'
+	option threads '0'
+	option buffer '16384'
+	option type '0'
+	option enable '0'
+
