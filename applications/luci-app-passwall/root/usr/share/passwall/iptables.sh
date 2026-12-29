@@ -223,6 +223,7 @@ load_acl() {
 			[ "$tcp_redir_ports" = "default" ] && tcp_redir_ports=$TCP_REDIR_PORTS
 			[ "$udp_redir_ports" = "default" ] && udp_redir_ports=$UDP_REDIR_PORTS
 
+			[ "$node" = "default" ] && use_global_config=1
 			[ -n "$(get_cache_var "ACL_${sid}_node")" ] && node=$(get_cache_var "ACL_${sid}_node")
 			[ -n "$(get_cache_var "ACL_${sid}_redir_port")" ] && {
 				tcp_port=$(get_cache_var "ACL_${sid}_redir_port")
@@ -231,10 +232,7 @@ load_acl() {
 			[ -n "$(get_cache_var "ACL_${sid}_dns_port")" ] && dns_redirect_port=$(get_cache_var "ACL_${sid}_dns_port")
 			[ -n "$(get_cache_var "ACL_${sid}_fakedns")" ] && use_fakedns=$(get_cache_var "ACL_${sid}_fakedns")
 
-			([ -n "$node" ] && ([ "$node" = "default" ] || [ "$node" = "$NODE" ])) && {
-				use_global_config=1
-				unset node
-			}
+			[ "$use_global_config" = "1" ] && unset node
 
 			[ -n "$node" ] && {
 				if [ "$(config_get_type $node)" = "socks" ]; then
@@ -447,7 +445,7 @@ load_acl() {
 						[ "${chn_list}" != "0" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p tcp ${_ipt_source}" $tcp_proxy_drop_ports "$(dst $IPSET_CHN) $(get_jump_ipt ${chn_list} "-j MARK --set-mark 88")"
 						[ "${use_shunt_node}" = "1" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p tcp ${_ipt_source}" $tcp_proxy_drop_ports "$(dst $shunt_set_name) -j MARK --set-mark 88"
 						[ "${tcp_proxy_mode}" != "disable" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p tcp ${_ipt_source}" $tcp_proxy_drop_ports "-j MARK --set-mark 88"
-						log_i18n 5 "%sBlock proxied %s ports [%s]" "${msg}" "TCP" "${tcp_proxy_drop_ports}"
+						log_i18n 2 "%sBlock proxied %s ports [%s]" "${msg}" "TCP" "${tcp_proxy_drop_ports}"
 					}
 
 					[ "$udp_proxy_drop_ports" != "disable" ] && {
@@ -465,7 +463,7 @@ load_acl() {
 						[ "${chn_list}" != "0" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p udp ${_ipt_source}" $udp_proxy_drop_ports "$(dst $IPSET_CHN) $(get_jump_ipt ${chn_list} "-j MARK --set-mark 88")"
 						[ "${use_shunt_node}" = "1" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p udp ${_ipt_source}" $udp_proxy_drop_ports "$(dst $shunt_set_name) -j MARK --set-mark 88"
 						[ "${udp_proxy_mode}" != "disable" ] && add_port_rules "$ipt_m -A PSW $(comment "$remarks") -p udp ${_ipt_source}" $udp_proxy_drop_ports "-j MARK --set-mark 88"
-						log_i18n 5 "%sBlock proxied %s ports [%s]" "${msg}" "UDP" "${udp_proxy_drop_ports}"
+						log_i18n 2 "%sBlock proxied %s ports [%s]" "${msg}" "UDP" "${udp_proxy_drop_ports}"
 					}
 
 					$ipt_m -A PSW $(comment "$remarks") ${_ipt_source} -m mark --mark 88 -j ACCEPT 2>/dev/null
@@ -638,7 +636,7 @@ load_acl() {
 				[ "${CHN_LIST}" != "0" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p tcp" $TCP_PROXY_DROP_PORTS "$(dst $IPSET_CHN) $(get_jump_ipt ${CHN_LIST} "-j MARK --set-mark 88")"
 				[ "${USE_SHUNT_NODE}" = "1" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p tcp" $TCP_PROXY_DROP_PORTS "$(dst $IPSET_SHUNT) -j MARK --set-mark 88"
 				[ "${TCP_PROXY_MODE}" != "disable" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p tcp" $TCP_PROXY_DROP_PORTS "-j MARK --set-mark 88"
-				log_i18n 5 "%sBlock proxied %s ports [%s]" "${msg}" "TCP" "${TCP_PROXY_DROP_PORTS}"
+				log_i18n 2 "%sBlock proxied %s ports [%s]" "${msg}" "TCP" "${TCP_PROXY_DROP_PORTS}"
 			}
 
 			[ "$UDP_PROXY_DROP_PORTS" != "disable" ] && {
@@ -656,7 +654,7 @@ load_acl() {
 				[ "${CHN_LIST}" != "0" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p udp" $UDP_PROXY_DROP_PORTS "$(dst $IPSET_CHN) $(get_jump_ipt ${CHN_LIST} "-j MARK --set-mark 88")"
 				[ "${USE_SHUNT_NODE}" = "1" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p udp" $UDP_PROXY_DROP_PORTS "$(dst $IPSET_SHUNT) -j MARK --set-mark 88"
 				[ "${UDP_PROXY_MODE}" != "disable" ] && add_port_rules "$ipt_m -A PSW $(comment "默认") -p udp" $UDP_PROXY_DROP_PORTS "-j MARK --set-mark 88"
-				log_i18n 5 "%sBlock proxied %s ports [%s]" "${msg}" "UDP" "${UDP_PROXY_DROP_PORTS}"
+				log_i18n 2 "%sBlock proxied %s ports [%s]" "${msg}" "UDP" "${UDP_PROXY_DROP_PORTS}"
 			}
 
 			$ipt_m -A PSW $(comment "默认") -m mark --mark 88 -j ACCEPT 2>/dev/null
@@ -1045,7 +1043,7 @@ add_firewall_rule() {
 		#echolog "处理 ISP DNS 例外..."
 		for ispip in $ISP_DNS; do
 			ipset -! add $IPSET_VPS $ispip
-			log_i18n 1 "Add ISP %s DNS to the whitelist: %s" "IPv4" "${ispip}"
+			log_i18n 2 "[%s] Added ISP %s DNS to %s [%s]: %s" "$?" "IPv4" "ipset" "$IPSET_VPS" "${ispip}"
 		done
 	}
 
@@ -1053,7 +1051,7 @@ add_firewall_rule() {
 		#echolog "处理 ISP IPv6 DNS 例外..."
 		for ispip6 in $ISP_DNS6; do
 			ipset -! add $IPSET_VPS6 $ispip6
-			log_i18n 1 "Add ISP %s DNS to the whitelist: %s" "IPv6" "${ispip6}"
+			log_i18n 2 "[%s] Added ISP %s DNS to %s [%s]: %s" "$?" "IPv6" "ipset" "$IPSET_VPS6" "${ispip6}"
 		done
 	}
 
@@ -1455,40 +1453,95 @@ add_firewall_rule() {
 	log_i18n 0 "%s firewall rules load complete!" "iptables"
 }
 
-delete_iptables_batch() {
-	local ipt_bin="$1"
+iptables_batch() {
+	local ipt_bin="$1" mode="$2"
 	local rules batch
 	rules=$("${ipt_bin}-save") || return 1
-	batch=$(printf '%s\n' "$rules" | awk '
-		function emit(command) {
-			if (!changed) print table
-			changed = 1
-			print command
+	batch=$({
+		printf '%s\n' "$rules"
+		if [ "$mode" = "restore" ]; then
+			echo "# restore"
+			cat
+		fi
+	} | awk -v mode="$mode" '
+		function save_rule() {
+			if (!saved) print table
+			saved = 1
+			print
 		}
 		BEGIN { psw_chain = "PSW(_(OUTPUT|DIVERT|DNS|RULE))?" }
+		/^# restore$/ { restore = 1; next }
 		/^\*/ {
 			table = $1
-			chain_count = changed = 0
+			if (restore) {
+				print table
+				printf "%s", remove_rules[table]
+			}
 			next
 		}
-		table ~ /^\*(nat|mangle)$/ && $1 ~ ("^:" psw_chain "$") && $2 == "-" {
+		table !~ /^\*(nat|mangle|filter)$/ { next }
+		restore {
+			# 按保存顺序插入入口，位置以删除旧入口后的规则为基准。
+			if ($1 != "-A" || $2 ~ ("^" psw_chain "$")) {
+				print
+				next
+			}
+			key = table SUBSEP $2
+			pos = 0
+			if ((table == "*mangle" && !/PSW_DIRECT/) || (table == "*nat" && / -j PSW$/)) {
+				if (!anchor[key] || / -p ipv6-icmp /) {
+					print
+					next
+				}
+				pos = anchor[key] - 1
+			}
+			inserted[key]++
+			sub(/^-A [^ ]+ /, "-I " $2 " " (pos + inserted[key]) " ")
+			print
+			next
+		}
+		$1 == "-A" && $2 ~ /^(PREROUTING|OUTPUT|FORWARD|INPUT)$/ {
+			key = table SUBSEP $2
+			entry = 0
+			if (table == "*filter") {
+				entry = $2 ~ /^(FORWARD|INPUT|OUTPUT)$/ && / -m comment --comment "?PSW_REJECT"?( |$)/
+			} else if ($2 ~ /^(PREROUTING|OUTPUT)$/) {
+				entry = $0 ~ (" -(j|g) " psw_chain "$") || / -m comment --comment "?(PSW|PSW_DNS|PSW_DIRECT|mangle-OUTPUT-PSW)"?( |$)/
+			}
+			if (mode == "save" && entry) {
+				save_rule()
+			} else if (entry) {
+				remove_rules[table] = remove_rules[table] "-D" substr($0, 3) "\n"
+			} else if (mode == "restore") {
+				count[key]++
+				if (table == "*mangle" && /mwan3/ && !anchor[key]) anchor[key] = count[key]
+				if (table == "*nat" && /prerouting_rule/) anchor[key] = count[key] + 1
+			}
+		}
+		mode == "save" && ($1 ~ ("^:" psw_chain "$") || ($1 == "-A" && $2 ~ ("^" psw_chain "$"))) {
+			save_rule()
+		}
+		mode != "save" && table != "*filter" && $1 ~ ("^:" psw_chain "$") && $2 == "-" {
 			chains[++chain_count] = substr($1, 2)
-		}
-		table ~ /^\*(nat|mangle)$/ && $1 == "-A" && $2 ~ /^(PREROUTING|OUTPUT)$/ {
-			if ($0 ~ (" -(j|g) " psw_chain "$") || / -m comment --comment "?(PSW|PSW_DNS|PSW_DIRECT|mangle-OUTPUT-PSW)"?( |$)/)
-				emit("-D" substr($0, 3))
-		}
-		table == "*filter" && $1 == "-A" && $2 ~ /^(FORWARD|INPUT|OUTPUT)$/ && / -m comment --comment "?PSW_REJECT"?( |$)/ {
-			emit("-D" substr($0, 3))
 		}
 		$0 == "COMMIT" {
 			# 先清空所有 PassWall 链以解除相互引用，再删除这些链。
-			for (i = 1; i <= chain_count; i++) emit("-F " chains[i])
-			for (i = 1; i <= chain_count; i++) emit("-X " chains[i])
-			if (changed) print "COMMIT"
+			for (i = 1; i <= chain_count; i++) remove_rules[table] = remove_rules[table] "-F " chains[i] "\n"
+			for (i = 1; i <= chain_count; i++) remove_rules[table] = remove_rules[table] "-X " chains[i] "\n"
+			if (mode == "delete" && remove_rules[table]) printf "%s\n%sCOMMIT\n", table, remove_rules[table]
+			if (saved) print
+			chain_count = saved = 0
 		}
 	') || return 1
-	[ -z "$batch" ] || printf '%s\n' "$batch" | "${ipt_bin}-restore" -w -n
+	[ -n "$batch" ] || return 0
+	if [ "$mode" = "save" ]; then
+		printf '%s\n' "$batch"
+		return
+	fi
+	if [ "$mode" = "restore" ]; then
+		printf '%s\n' "$batch" | "${ipt_bin}-restore" -w -n --test || return 1
+	fi
+	printf '%s\n' "$batch" | "${ipt_bin}-restore" -w -n
 }
 
 delete_ipset_batch() {
@@ -1522,7 +1575,7 @@ del_firewall_rule() {
 	local ipt_bin status=0
 	for ipt_bin in "$ipt" "$ip6t"; do
 		[ -n "$ipt_bin" ] || continue
-		if ! delete_iptables_batch "$ipt_bin" 2>/dev/null && ! delete_iptables_batch "$ipt_bin" 2>/dev/null; then
+		if ! iptables_batch "$ipt_bin" delete 2>/dev/null && ! iptables_batch "$ipt_bin" delete 2>/dev/null; then
 			status=1
 		fi
 	done
@@ -1545,77 +1598,30 @@ flush_include() {
 }
 
 gen_include() {
+	local ipt_bin rules rules4 rules6
+	if [ -n "$ipt" ]; then
+		rules4=$(iptables_batch "$ipt" save) || return 1
+	fi
+	if [ -n "$ip6t" ]; then
+		rules6=$(iptables_batch "$ip6t" save) || return 1
+	fi
 	flush_include
-	extract_rules() {
-		local _ipt="${ipt}"
-		[ "$1" = "6" ] && _ipt="${ip6t}"
-		[ -z "${_ipt}" ] && return
-
-		echo "*$2"
-		${_ipt}-save -t $2 | grep "PSW" | grep -v "PSW_DIRECT" | grep -v "\-j PSW$" | grep -v "mangle\-OUTPUT\-PSW" | grep -v "\-m socket .*\-j PSW_DIVERT$" | sed -e "s/^-A \(OUTPUT\|PREROUTING\|FORWARD\)/-I \1 1/"
-		echo 'COMMIT'
-	}
-	local __ipt=""
-	[ -n "${ipt}" ] && {
-		__ipt=$(cat <<- EOF
-
-			${MY_PATH} update_lan_sets
-			${MY_PATH} update_wan_sets
-
-			mangle_output_psw=\$(${ipt}-save -t mangle | grep "PSW" | grep "mangle\-OUTPUT\-PSW" | sed "s#-A OUTPUT ##g")
-			$ipt-save -c | grep -v "PSW" | $ipt-restore -c
-			$ipt-restore -n <<-EOT
-			$(extract_rules 4 nat)
-			$(extract_rules 4 mangle)
-			$(extract_rules 4 filter)
+	for ipt_bin in "$ipt" "$ip6t"; do
+		[ -n "$ipt_bin" ] || continue
+		rules="$rules4"
+		[ "$ipt_bin" = "$ip6t" ] && rules="$rules6"
+		[ -n "$rules" ] || continue
+		[ "$ipt_bin" = "$ipt" ] && {
+			echo "${MY_PATH} update_lan_sets"
+			echo "${MY_PATH} update_wan_sets"
+		}
+		cat <<-EOF
+			${MY_PATH} restore_iptables "$ipt_bin" <<-'EOT' || return 1
+			$rules
 			EOT
-
-			echo "\${mangle_output_psw}" | while read line; do
-				\$(${MY_PATH} insert_rule_before "$ipt_m" "OUTPUT" "mwan3" "\${line}")
-			done
-			$ipt_n -I OUTPUT $(comment "PSW_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
-			$ipt_m -I OUTPUT $(comment "PSW_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
-
-			[ "$accept_icmp" = "1" ] && \$(${MY_PATH} insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "-p icmp -j PSW")
-			[ -z "${is_tproxy}" ] && \$(${MY_PATH} insert_rule_after "$ipt_n" "PREROUTING" "prerouting_rule" "-p tcp -j PSW")
-
-			\$(${MY_PATH} insert_rule_before "$ipt_m" "PREROUTING" "mwan3" "-j PSW")
-			\$(${MY_PATH} insert_rule_before "$ipt_m" "PREROUTING" "PSW" "-p tcp -m socket --transparent -j PSW_DIVERT")
 		EOF
-		)
-	}
-	local __ip6t=""
-	[ -n "${ip6t}" ] && {
-		__ip6t=$(cat <<- EOF
-			mangle_output_psw=\$(${ip6t}-save -t mangle | grep "PSW" | grep "mangle\-OUTPUT\-PSW" | sed "s#-A OUTPUT ##g")
-			$ip6t-save -c | grep -v "PSW" | $ip6t-restore -c
-			$ip6t-restore -n <<-EOT
-			$(extract_rules 6 nat)
-			$(extract_rules 6 mangle)
-			$(extract_rules 6 filter)
-			EOT
-
-			echo "\${mangle_output_psw}" | while read line; do
-				\$(${MY_PATH} insert_rule_before "$ip6t_m" "OUTPUT" "mwan3" "\${line}")
-			done
-			$ip6t_n -I OUTPUT $(comment "PSW_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
-			$ip6t_m -I OUTPUT $(comment "PSW_DIRECT") -m owner --gid-owner $DIRECT_GID -j RETURN
-
-			[ "$accept_icmpv6" = "1" ] && $ip6t_n -A PREROUTING -p ipv6-icmp -j PSW
-
-			\$(${MY_PATH} insert_rule_before "$ip6t_m" "PREROUTING" "mwan3" "-j PSW")
-			\$(${MY_PATH} insert_rule_before "$ip6t_m" "PREROUTING" "PSW" "-p tcp -m socket --transparent -j PSW_DIVERT")
-		EOF
-		)
-	}
-	cat <<-EOF >> $FWI
-		${__ipt}
-
-		${__ip6t}
-
-		return 0
-	EOF
-	return 0
+	done >> "$FWI"
+	echo 'return 0' >> "$FWI"
 }
 
 get_ipt_bin() {
@@ -1654,6 +1660,9 @@ stop() {
 arg1=$1
 shift
 case $arg1 in
+restore_iptables)
+	iptables_batch "$1" restore
+	;;
 RULE_LAST_INDEX)
 	RULE_LAST_INDEX "$@"
 	;;

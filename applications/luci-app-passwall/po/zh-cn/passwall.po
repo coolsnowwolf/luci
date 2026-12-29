@@ -1133,9 +1133,6 @@ msgstr "访问控制"
 msgid "ACLs is a tools which used to designate specific IP proxy mode."
 msgstr "访问控制列表是用于指定特殊 IP 代理模式的工具。"
 
-msgid "Use global configuration when using the global node."
-msgstr "与全局节点相同时，将使用全局配置。"
-
 msgid "Example:"
 msgstr "例："
 
@@ -2493,8 +2490,8 @@ msgstr "加入所有%s节点服务器IP到%s[%s]直连豁免(防回环)完成。
 msgid "Starting to load %s firewall rules..."
 msgstr "开始加载 %s 防火墙规则..."
 
-msgid "Add ISP %s DNS to the whitelist: %s"
-msgstr "追加ISP %s DNS 到白名单：%s"
+msgid "[%s] Added ISP %s DNS to %s [%s]: %s"
+msgstr "[%s]追加ISP %s DNS到%s[%s]：%s"
 
 msgid "[%s],"
 msgstr "【%s】，"
