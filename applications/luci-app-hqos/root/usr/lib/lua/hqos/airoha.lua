@@ -15,7 +15,8 @@ local function backend(name, file, signature, first)
  function M.status() return fs.readfile(clients_path) or '' end
  function M.probe()
   local compatible = fs.readfile('/proc/device-tree/compatible') or ''
-  if not compatible:find('airoha,an7581', 1, true) then return nil end
+  if not compatible:find('airoha,an7581', 1, true) and
+     not (name == 'airoha-npu' and compatible:find('airoha,an7583', 1, true)) then return nil end
   local text = M.status()
   local clients, queues, rate = text:match('^' .. signature .. ' max_clients=(%d+) queues=(%d+) max_rate=(%d+)')
   if not clients then return nil end

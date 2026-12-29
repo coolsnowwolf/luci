@@ -11,7 +11,8 @@ PKG_MAINTAINER:=Nicholas Smith <nicholas@nbembedded.com>, Lukas Voegl <lvoegl@td
 LUCI_TITLE:=LuCI support for strongSwan via swanctl
 LUCI_DESCRIPTION:=Status and configuration for strongSwan based on swanctl
 LUCI_DEPENDS:=+strongswan +strongswan-swanctl +swanmon \
-	+TARGET_airoha_an7581&&IPV6:luci-proto-xfrm
+	+TARGET_airoha_an7581&&IPV6:luci-proto-xfrm \
+	+TARGET_airoha_an7583&&LINUX_5_4&&IPV6:luci-proto-xfrm
 
 include ../../luci.mk
 
