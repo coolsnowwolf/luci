@@ -26,12 +26,26 @@ local function cell(path)
  local a,b,c,d=s:byte(1,4);return ((a*256+b)*256+c)*256+d
 end
 local function text(path) return (fs.readfile(path) or ''):gsub('%z','') end
+-- DSA user ports share the PPE scheduler of their CPU-facing netdevice.
+-- Resolve iflink only for a switch port, leaving ordinary netdevices alone.
+local function scheduler(dev)
+ local path='/sys/class/net/'..dev..'/'
+ if not fs.access(path..'device/of_node/ports') or not fs.access(path..'of_node/reg') then return dev end
+ local index=tonumber(fs.readfile(path..'iflink') or '')
+ for lower in fs.dir('/sys/class/net') do
+  local base='/sys/class/net/'..lower..'/'
+  if index and tonumber(fs.readfile(base..'ifindex') or '')==index and
+     cell(base..'device/of_node/qcom,id') then return lower end
+ end
+ return dev
+end
 local function ports()
  local result,seen={},{}
  local lan=iface.read('ubus call network.interface.lan status')
  local wan=iface.read('ubus call network.interface.wan status')
  for _, root in ipairs({lan.device or lan.l3_device,wan.device or wan.l3_device}) do
-  for _, dev in ipairs(iface.ports(root)) do
+  for _, port in ipairs(iface.ports(root)) do
+   local dev=scheduler(port)
    if not seen[dev] then result[#result+1]=dev;seen[dev]=true end
   end
  end
@@ -39,10 +53,12 @@ local function ports()
  table.sort(result);return result
 end
 local function capacity(dev)
- local soc='/proc/device-tree/soc@0/'
- local id
- for name in fs.dir(soc) do
-  if text(soc..name..'/label')==dev then id=cell(soc..name..'/qcom,id');break end
+ local soc=fs.access('/proc/device-tree/soc@0') and '/proc/device-tree/soc@0/' or '/proc/device-tree/soc/'
+ local id=cell('/sys/class/net/'..dev..'/device/of_node/qcom,id')
+ if not id then
+  for name in fs.dir(soc) do
+   if text(soc..name..'/label')==dev then id=cell(soc..name..'/qcom,id');break end
+  end
  end
  assert(id,'Cannot identify physical PPE port: '..dev)
  local pool=soc..'ess-instance/ess-switch@3a000000/port_scheduler_resource/port@'..id..'/ucast_queue'
@@ -59,13 +75,13 @@ function M.probe()
  if not (fs.readfile(M.path) or ''):match('^qca%-ppe%-hqos%-v1 ') or
     not fs.access('/sys/module/qca_nss_ppe_qdisc') then return nil end
  local ok,devices=pcall(ports)
- if not ok then return {backend=M.name,max_clients=0,max_rate=ceiling,queues=0} end
+ if not ok then return {backend=M.name,max_clients=0,min_rate=64,max_rate=ceiling,queues=0} end
  local count=32
  for _,dev in ipairs(devices) do
   local valid,n=pcall(capacity,dev);if not valid then return nil end
   count=math.min(count,n)
  end
- return {backend=M.name,max_clients=count,queues=count*2+1,max_rate=ceiling,ports=devices}
+ return {backend=M.name,max_clients=count,queues=count*2+1,min_rate=64,max_rate=ceiling,ports=devices}
 end
 function M.ready()
  return fs.access('/sys/module/ecm') and fs.access('/sys/module/qca_nss_ppe') and
@@ -96,9 +112,11 @@ local function class(dev,id,parent,rate)
  run('tc class add dev '..iface.quote(dev)..' parent '..handle..parent..' classid '..handle..id..
   ' ppehtb rate '..rate..'kbit burst 32768 crate '..rate..'kbit cburst 32768 priority 3 quantum 1024')
 end
+-- MPPE counts 256-byte buffer units. Bound the delay of shaped queues
+-- while leaving the unshaped default queue at the original size.
 local function leaf(dev,id,parent,default)
  run('tc qdisc add dev '..iface.quote(dev)..' parent '..handle..parent..' handle '..id..
-  ': ppepfifo limit 1024'..(default and ' set_default' or ''))
+  ': ppepfifo limit '..(default and '1024 set_default' or '256'))
 end
 function M.apply(clients,snapshot)
  M.restore(snapshot)

@@ -20,7 +20,7 @@ return view.extend({
 	render: function(data) {
 		var status = data[0], hints = data[1], liveRoot, engineNode, engineHint;
 		var nss = status.backend == 'nss-ppe', cap = status.capabilities || {};
-		var interfaces = {};
+		var qca = cap.backend == 'qca-ppe', interfaces = {};
 		(data[2] || []).forEach(function(net) {
 			var dev = net.getL3Device() || net.getDevice();
 			if (dev) interfaces[net.getName()] = dev.getName();
@@ -77,7 +77,7 @@ return view.extend({
 				engineNode.textContent = state.running ? _('Running') : idle ? _('Enabled, waiting for client rules') : state.enabled === false ? _('Disabled') : _('Not running');
 				engineNode.style.color = state.running ? '#28a745' : idle ? '#b7791f' : state.enabled === false ? '#666' : '#dc3545';
 				engineHint.textContent = idle ? _('Add a client rule and save & apply to start limiting traffic. No rate queues or connection limits are active yet.') : '';
-				if (nss && state.error)
+				if ((nss || qca) && state.error)
 					engineHint.textContent = state.error;
 				else if (nss && state.hardware_active) {
 					var hw = state.hardware || {};
@@ -96,6 +96,11 @@ return view.extend({
 		var o = s.option(form.Flag, 'enabled', _('Enable'));
 		o.rmempty = false;
 		o = s.option(form.ListValue, 'backend', _('QoS backend'));
+		var backend = o;
+		function ppeLimits() {
+			var value = backend.formvalue('global') || 'auto';
+			return nss || (qca && (value == 'auto' || value == 'qca-ppe'));
+		}
 		o.value('auto', _('Automatic'));
 		o.default = 'auto';
 		if (nss) {
@@ -115,7 +120,9 @@ return view.extend({
 				o.value('airoha-ppe', _('Airoha PPE / QDMA'));
 			o.value('qca-ppe', _('Qualcomm PPE hardware queues'));
 			o.value('cpu', _('CPU / Software Flow Offloading'));
-			o.description = status.npu
+			o.description = qca
+				? _('PPE limits up to %d clients. IPv4 and IPv6 share each direction limit. The minimum nonzero rate is %d kbps.').format(cap.max_clients, cap.min_rate || 64)
+				: status.npu
 				? _('Automatic mode prefers Airoha NPU HQOS. It limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent.').format(status.npu.max_clients, status.npu.queues)
 				: _('Automatic prefers supported hardware, otherwise CPU.');
 			o.description += ' ' + _('CPU mode shapes the selected interface and requires exclusive use of its IFB devices.');
@@ -154,7 +161,8 @@ return view.extend({
 		o = s.option(form.Value, 'mac', _('Client MAC address'));
 		o.datatype = 'macaddr';
 		o.rmempty = false;
-		if (nss) o.validate = function(section, value) {
+		if (nss || qca) o.validate = function(section, value) {
+			if (!ppeLimits()) return true;
 			if ((parseInt(value, 16) & 1) || value == '00:00:00:00:00:00')
 				return _('Enter a unicast MAC address.');
 			if (this.section.formvalue(section, 'enabled') != '0' && this.map.data.sections('hqos', 'client').some(
@@ -168,14 +176,16 @@ return view.extend({
 		[ ['upload', _('Upload (kbps)')], ['download', _('Download (kbps)')] ].forEach(function(item) {
 			var r = s.option(form.Value, item[0], item[1]);
 			r.datatype = 'range(0,%d)'.format(cap.max_rate || 10000000);
-			if (nss) r.validate = function(section, value) {
+			if (nss || qca) r.validate = function(section, value) {
+				if (!ppeLimits()) return true;
 				if (Number(value) == 0 || this.section.formvalue(section, 'enabled') == '0')
 					return true;
 				if (Number(value) < (cap.min_rate || 64))
 					return _('Minimum rate is %d kbps.').format(cap.min_rate || 64);
 				var used = this.map.data.sections('hqos', 'client').filter(c =>
 					c['.name'] != section && c.enabled != '0' && (+c.upload > 0 || +c.download > 0)).length;
-				return used < (cap.max_clients || 8) || _('Up to %d clients can have rate limits.').format(cap.max_clients || 8);
+				var max = cap.max_clients != null ? cap.max_clients : 8;
+				return used < max || _('Up to %d clients can have rate limits.').format(max);
 			};
 			r.default = '0';
 			r.rmempty = false;
