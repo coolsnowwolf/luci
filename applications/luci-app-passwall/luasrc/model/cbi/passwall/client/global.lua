@@ -112,11 +112,7 @@ o.template = m:template_path("/cbi/nodes_listvalue")
 o:value("", translate("Close"))
 o.group = {""}
 
-current_node_id = m:get(s.section, "node")
-local node_value = s.fields["node"]:formvalue(s.section)
-if node_value then
-	current_node_id = node_value
-end
+current_node_id = api.cbi_preview_node(s, shunt_list)
 current_node = current_node_id and m:get(current_node_id) or {}
 
 -- Shunt Start
@@ -126,6 +122,7 @@ if (has_singbox or has_xray) and #nodes_table > 0 then
 			local shunt_lua = loadfile("/usr/lib/lua/luci/model/cbi/passwall/client/include/shunt_options.lua")
 			setfenv(shunt_lua, getfenv(1))(m, s, {
 				node = current_node,
+				node_list = api.get_node_list(nodes_table),
 				verify_option = s.fields["node"],
 				tab = "Shunt",
 				tab_desc = translate("Shunt Rule"),
@@ -827,7 +824,7 @@ s:tab("faq", "FAQ")
 o = s:taboption("faq", DummyValue, "")
 o.template = m:template_path("/global/faq")
 
-m:appendTemplate("/include/node_change", { verify_option = s.fields["node"], shunt_list = api.jsonc.stringify(shunt_list) })
+m:appendTemplate("/include/node_change", { verify_option = s.fields["node"], shunt_list = shunt_list })
 
 -- [[ Socks Server ]]--
 o = s:taboption("Main", Flag, "socks_enabled", "Socks " .. translate("Main switch"))
@@ -927,6 +924,7 @@ end
 
 local o_node = s.fields["node"]
 local o_socks = s2.fields["node"]
+o_socks.lv_static_choices = true
 for k, v in pairs(socks_list) do
 	o_node:value(v.id, v["remark"])
 	o_node.group[#o_node.group+1] = (v.group and v.group ~= "") and v.group or translate("default")

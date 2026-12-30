@@ -7,6 +7,10 @@ local m, s1 = ...
 local type_name = "SS-Rust"
 
 s1.fields["type"]:value(type_name, "Shadowsocks Rust")
+if not s1.val["type"] then
+	s1.val["type"] = type_name
+	s1.fields["type"].default = type_name
+end
 
 if s1.val["type"] ~= type_name then
 	return
@@ -23,10 +27,6 @@ local ssrust_encrypt_method_list = {
 	"aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305",
 	"2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"
 }
-
-o = s:option(ListValue, "del_protocol") --始终隐藏，用于删除 protocol
-o:depends({ __hide = "1" })
-o.rewrite_option = "protocol"
 
 o = s:option(Value, "address", translate("Address (Support Domain Name)"))
 

@@ -7,8 +7,12 @@ local m, s1 = ...
 local type_name = "Socks"
 
 s1.fields["type"]:value(type_name, "Socks")
+if not s1.val["type"] then
+	s1.val["type"] = type_name
+	s1.fields["type"].default = type_name
+end
 
-if s1.val["type"] and s1.val["type"] ~= type_name then
+if s1.val["type"] ~= type_name then
 	return
 end
 
@@ -17,10 +21,6 @@ s.parent = s1
 s.type_name = type_name
 s.option_prefix = "socks_"
 api.set_type_cbi(s)
-
-o = s:option(ListValue, "del_protocol", "　") --始终隐藏，用于删除 protocol
-o:depends({ __hide = "1" })
-o.rewrite_option = "protocol"
 
 o = s:option(Value, "address", translate("Address (Support Domain Name)"))
 
