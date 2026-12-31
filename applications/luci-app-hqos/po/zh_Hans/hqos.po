@@ -144,3 +144,6 @@ msgstr "最多可对 %d 个客户端限速。"
 
 msgid "PPE limits up to %d clients. IPv4 and IPv6 share each direction limit. The minimum nonzero rate is %d kbps."
 msgstr "PPE 最多可为 %d 台客户端限速。IPv4 和 IPv6 共享每个方向的限额。非零速率最低为 %d kbps。"
+
+msgid "On IPQ95xx, these queues limit Ethernet egress. Direct Switch Wi-Fi downloads bypass them."
+msgstr "IPQ95xx 的这些队列仅对以太网出口限速，Wi-Fi Direct Switch 下行流量不经过这些队列。"

@@ -125,6 +125,8 @@ return view.extend({
 				: status.npu
 				? _('Automatic mode prefers Airoha NPU HQOS. It limits routed PPE flows for up to %d clients using %d directional queues. Port rate limits stay independent.').format(status.npu.max_clients, status.npu.queues)
 				: _('Automatic prefers supported hardware, otherwise CPU.');
+			if (qca && cap.ethernet_only)
+				o.description += ' ' + _('On IPQ95xx, these queues limit Ethernet egress. Direct Switch Wi-Fi downloads bypass them.');
 			o.description += ' ' + _('CPU mode shapes the selected interface and requires exclusive use of its IFB devices.');
 			o = s.option(widgets.DeviceSelect, 'interface', _('QoS interface'));
 			o.default = 'br-lan';

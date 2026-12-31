@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-hqos
 PKG_VERSION:=1
-PKG_RELEASE:=15
+PKG_RELEASE:=16
 PKG_FLAGS:=nonshared
 PKG_LICENSE:=GPL-2.0-only
 PKG_MAINTAINER:=lean <chenlin@fnnas.com>
@@ -25,7 +25,7 @@ LUCI_DEPENDS+=+TARGET_airoha_an7581:kmod-airoha-an7581-ppe +TARGET_airoha_an7583
 endif
 
 ifneq ($(wildcard $(TOPDIR)/qca/feeds/nss-host/qca-nss-ppe-qdisc/Makefile),)
-LUCI_DEPENDS+=+TARGET_ipq53xx_generic:kmod-qca-nss-ppe-qdisc +TARGET_ipq53xx_generic:kmod-qca-nss-ecm
+LUCI_DEPENDS+=+(TARGET_ipq53xx_generic||TARGET_ipq95xx):kmod-qca-nss-ppe-qdisc +(TARGET_ipq53xx_generic||TARGET_ipq95xx):kmod-qca-nss-ecm
 endif
 
 ifneq ($(wildcard $(TOPDIR)/package/qca/qca-nss-ppe-12/Makefile),)

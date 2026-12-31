@@ -39,20 +39,38 @@ local function scheduler(dev)
  end
  return dev
 end
+local function appe()
+ return text('/proc/device-tree/compatible'):find('qcom,ipq9574',1,true)~=nil
+end
 local function ports()
- local result,seen={},{}
+ local result,directions={},{}
  local lan=iface.read('ubus call network.interface.lan status')
  local wan=iface.read('ubus call network.interface.wan status')
- for _, root in ipairs({lan.device or lan.l3_device,wan.device or wan.l3_device}) do
-  for _, port in ipairs(iface.ports(root)) do
-   local dev=scheduler(port)
-   if not seen[dev] then result[#result+1]=dev;seen[dev]=true end
+ local split=appe()
+ local function collect(net,dir)
+  local found=false
+  for _, port in ipairs(iface.ports(net.device or net.l3_device)) do
+   -- Direct Switch radios share the CPU port, outside the physical
+   -- Ethernet scheduler pools. Never replace the CPU port qdisc.
+   if not split or not fs.access('/sys/class/net/'..port..'/wireless') then
+    local dev=scheduler(port)
+    if not directions[dev] then
+     result[#result+1]=dev
+     directions[dev]={}
+    end
+    local dirs=directions[dev]
+    dirs[dir]=true
+    if not split then dirs.upload=true;dirs.download=true end
+    found=true
+   end
   end
+  assert(found,'No physical PPE port for '..dir)
  end
- assert(#result>0,'No physical PPE ports found')
- table.sort(result);return result
+ collect(lan,'download')
+ collect(wan,'upload')
+ table.sort(result);return result,directions
 end
-local function capacity(dev)
+local function capacity(dev,dirs)
  local soc=fs.access('/proc/device-tree/soc@0') and '/proc/device-tree/soc@0/' or '/proc/device-tree/soc/'
  local id=cell('/sys/class/net/'..dev..'/device/of_node/qcom,id')
  if not id then
@@ -67,21 +85,23 @@ local function capacity(dev)
  assert(h,'Invalid PPE queue resource range')
  local first=((a*256+b)*256+c)*256+d
  local last=((e*256+f)*256+g)*256+h
- -- One default queue; every client reserves separate upload/download queues.
- return math.floor((last-first)/2)
+ -- Reserve the default queue. A shared trunk needs both directions,
+ -- separate LAN and WAN ports only need the egress limit.
+ return math.floor((last-first)/((dirs.upload and dirs.download) and 2 or 1))
 end
 function M.probe()
- if not text('/proc/device-tree/compatible'):find('qcom,ipq5332',1,true) then return nil end
+ if not appe() and not text('/proc/device-tree/compatible'):find('qcom,ipq5332',1,true) then return nil end
  if not (fs.readfile(M.path) or ''):match('^qca%-ppe%-hqos%-v1 ') or
     not fs.access('/sys/module/qca_nss_ppe_qdisc') then return nil end
- local ok,devices=pcall(ports)
+ local ok,devices,directions=pcall(ports)
  if not ok then return {backend=M.name,max_clients=0,min_rate=64,max_rate=ceiling,queues=0} end
  local count=32
  for _,dev in ipairs(devices) do
-  local valid,n=pcall(capacity,dev);if not valid then return nil end
+  local valid,n=pcall(capacity,dev,directions[dev]);if not valid then return nil end
   count=math.min(count,n)
  end
- return {backend=M.name,max_clients=count,queues=count*2+1,min_rate=64,max_rate=ceiling,ports=devices}
+ return {backend=M.name,max_clients=count,queues=count*2+1,min_rate=64,max_rate=ceiling,
+  ports=devices,directions=directions,ethernet_only=appe()}
 end
 function M.ready()
  return fs.access('/sys/module/ecm') and fs.access('/sys/module/qca_nss_ppe') and
@@ -93,13 +113,13 @@ local function classes(dev) return read('tc class show dev '..iface.quote(dev)) 
 local function own(dev) return qdisc(dev):find('qdisc ppehtb '..handle..' root',1,true)~=nil end
 function M.snapshot()
  assert(not (fs.readfile(M.path) or ''):match('\n[%x:]+ '),'PPE MAC policy is already owned by another service')
- local devices=ports()
+ local devices,directions=ports()
  for _,dev in ipairs(devices) do
   local kind,id=qdisc(dev):match('qdisc (%S+) (%S+) root')
   assert(not kind or (id=='0:' and (kind=='mq' or kind=='noqueue' or kind=='fq_codel' or kind=='pfifo_fast')),
    'Refusing to replace an existing root qdisc on '..dev)
  end
- return {backend=M.name,ports=devices}
+ return {backend=M.name,ports=devices,directions=directions}
 end
 function M.restore(snapshot)
  assert(snapshot.backend==M.name,'Wrong hardware backup backend')
@@ -135,7 +155,7 @@ function M.apply(clients,snapshot)
   class(dev,'ff','2',ceiling);leaf(dev,'48ff','ff',true)
   for i,c in ipairs(clients) do
    for _,dir in ipairs({'upload','download'}) do
-    if c[dir]>0 then
+    if c[dir]>0 and (not snapshot.directions or snapshot.directions[dev][dir]) then
      local minor=16+(i-1)*2+(dir=='download' and 1 or 0)
      local id=string.format('%x',minor)
      class(dev,id,'2',c[dir]);leaf(dev,string.format('%x',0x4900+minor),id,false)
@@ -164,20 +184,22 @@ function M.live_clients()
    local value=line:match(' crate (%S+)')
    if id and value then found[major+tonumber(id,16)]=rate(value) end
   end
-  programmed[#programmed+1]=found
+  programmed[dev]=found
  end
  for mac,up,down in (fs.readfile(M.path) or ''):gmatch('\n([%x:]+) (%d+) (%d+)') do
   up,down=tonumber(up),tonumber(down)
   local valid,upload,download=true
-  for _,found in ipairs(programmed) do
-   if up>0 then
+  for dev,found in pairs(programmed) do
+   if up>0 and cap.directions[dev].upload then
     if not found[up] or (upload and upload~=found[up]) then valid=false else upload=found[up] end
    end
-   if down>0 then
+   if down>0 and cap.directions[dev].download then
     if not found[down] or (download and download~=found[down]) then valid=false else download=found[down] end
    end
   end
-  if valid and #programmed>0 then clients[mac:lower()]={up=up,down=down,upload=upload or 0,download=download or 0} end
+  if valid and next(programmed) and (up==0 or upload) and (down==0 or download) then
+   clients[mac:lower()]={up=up,down=down,upload=upload or 0,download=download or 0}
+  end
  end
  return clients
 end
