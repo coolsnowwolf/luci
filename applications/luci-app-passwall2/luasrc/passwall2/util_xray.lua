@@ -593,8 +593,8 @@ function gen_config_server(node)
 	local settings = nil
 	local routing = nil
 	local outbounds = {
-		{ protocol = "freedom", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
-		{ protocol = "freedom", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
+		{ protocol = "direct", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
+		{ protocol = "direct", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
 	}
 
 	local users = node.users or {}
@@ -754,7 +754,7 @@ function gen_config_server(node)
 		local outbound = nil
 		if node.outbound_node == "_iface" and node.outbound_node_iface then
 			outbound = {
-				protocol = "freedom",
+				protocol = "direct",
 				tag = "outbound",
 				streamSettings = {
 					sockopt = {
@@ -1100,7 +1100,7 @@ function gen_config(var)
 			error("Unable to write private Xray configuration file")
 		end
 		var.asset_location = api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"
-		local status, result = api.exec_call("ucode /usr/share/passwall2/xray_json.uc generate " ..
+		local status, result = api.exec_call("lua /usr/share/passwall2/xray_json.lua generate " ..
 			api.util.shellquote(path) .. " " .. api.util.shellquote(jsonc.stringify(var)))
 		fs.unlink(path)
 		if status ~= 0 then error("Invalid Xray JSON client configuration") end
@@ -1281,7 +1281,7 @@ function gen_config(var)
 			strategy = {
 				type = _node.balancingStrategy,
 				settings = {
-					expected = math.max(2, tonumber(_node.expected) or 2),
+					expected = math.max(1, tonumber(_node.expected) or 2),
 					maxRTT = math.max(1, tonumber(_node.maxRTT) or 1) .. "s",
 					tolerance = (function(t)
 						t = math.max(1, tonumber(t) or 10)
@@ -1459,7 +1459,7 @@ function gen_config(var)
 				if node.iface then
 					outbound = {
 						tag = tag,
-						protocol = "freedom",
+						protocol = "direct",
 						streamSettings = {
 							sockopt = {
 								mark = 255,
@@ -1593,7 +1593,8 @@ function gen_config(var)
 						}
 						domains = {}
 						string.gsub(e.domain_list, '[^' .. "\r\n" .. ']+', function(w)
-							if w:find("#") == 1 then return end
+							w = api.trim(w)
+							if w == "" or w:find("#") == 1 then return end
 							if w:find("rule-set:", 1, true) == 1 or w:find("rs:") == 1 then return end
 							table.insert(domains, w)
 							table.insert(domain_table.domain, w)
@@ -1615,7 +1616,8 @@ function gen_config(var)
 					if e.ip_list then
 						ip = {}
 						string.gsub(e.ip_list, '[^' .. "\r\n" .. ']+', function(w)
-							if w:find("#") == 1 then return end
+							w = api.trim(w)
+							if w == "" or w:find("#") == 1 then return end
 							if w:find("rule-set:", 1, true) == 1 or w:find("rs:") == 1 then return end
 							if w:find("ext:", 1, true) == 1 then return end  -- Rule currently not support ext:
 							table.insert(ip, w)
@@ -1629,14 +1631,16 @@ function gen_config(var)
 							table.insert(source, w)
 						end)
 					end
+					local network = api.trim(e.network or "")
+					local port = api.trim(e.port or "")
 					local rule = {
 						ruleTag = e.remarks,
 						inboundTag = inboundTag,
 						outboundTag = outboundTag,
-						network = e["network"] or "tcp,udp",
+						network = network ~= "" and network or "tcp,udp",
 						source = source,
 						--sourcePort = e["sourcePort"] ~= "" and e["sourcePort"] or nil,
-						port = e["port"] ~= "" and e["port"] or nil,
+						port = port ~= "" and port or nil,
 						protocol = protocols
 					}
 					if domains then
@@ -1651,7 +1655,7 @@ function gen_config(var)
 						_rule.ip = ip
 						table.insert(rules, _rule)
 					end
-					if not domains and not ip then
+					if not domains and not ip and (network ~= "" or rule.port) then
 						table.insert(rules, rule)
 					end
 				end
@@ -2183,7 +2187,7 @@ function gen_config(var)
 		}
 
 		local direct_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "direct",
 			settings = {
 				firewall = {{ action = "allow" }}
@@ -2202,7 +2206,7 @@ function gen_config(var)
 		end
 
 		local blackhole_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "blackhole",
 			settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} }
 		}
@@ -2318,7 +2322,7 @@ function gen_proto_config(var)
 	end
 
 	table.insert(outbounds, {
-		protocol = "freedom",
+		protocol = "direct",
 		tag = "direct",
 		settings = {
 			firewall = {{ action = "allow" }}

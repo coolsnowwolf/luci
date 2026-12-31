@@ -37,11 +37,19 @@ if lang == "auto" then
 end
 if lang == "auto" then
 	lang = i18n.default
+	for k in util.kspairs(uci:get_all("luci", "languages") or {}) do
+		if k:sub(1, 1) ~= "." and k ~= "en" then
+			lang = k
+			break
+		end
+	end
 end
 i18n.setlanguage(lang)
 
 function echolog(...)
 	local result = table.concat({...}, " ")
+	-- Subscription URLs may contain credentials in the path or query.
+	result = result:gsub("[Hh][Tt][Tt][Pp][Ss]?://%S+", "[URL]")
 	local f, err = io.open(LOG_FILE, "a")
 	if f and err == nil then
 		f:write(result .. "\n")

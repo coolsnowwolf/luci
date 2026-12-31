@@ -577,8 +577,8 @@ function gen_config_server(node)
 	local settings = nil
 	local routing = nil
 	local outbounds = {
-		{ protocol = "freedom", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
-		{ protocol = "freedom", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
+		{ protocol = "direct", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
+		{ protocol = "direct", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
 	}
 
 	local users = node.users or {}
@@ -738,7 +738,7 @@ function gen_config_server(node)
 		local outbound = nil
 		if node.outbound_node == "_iface" and node.outbound_node_iface then
 			outbound = {
-				protocol = "freedom",
+				protocol = "direct",
 				tag = "outbound",
 				streamSettings = {
 					sockopt = {
@@ -1259,7 +1259,7 @@ function gen_config(var)
 				strategy = {
 					type = _node.balancingStrategy,
 					settings = {
-						expected = math.max(2, tonumber(_node.expected) or 2),
+						expected = math.max(1, tonumber(_node.expected) or 2),
 						maxRTT = math.max(1, tonumber(_node.maxRTT) or 1) .. "s",
 						tolerance = (function(t)
 							t = math.max(1, tonumber(t) or 10)
@@ -1431,7 +1431,7 @@ function gen_config(var)
 					if node.iface then
 						outbound = {
 							tag = tag,
-							protocol = "freedom",
+							protocol = "direct",
 							streamSettings = {
 								sockopt = {
 									mark = 255,
@@ -1637,14 +1637,16 @@ function gen_config(var)
 							table.insert(source, w)
 						end)
 					end
+					local network = api.trim(e.network or "")
+					local port = api.trim(e.port or "")
 					local rule = {
 						ruleTag = e.remarks,
 						inboundTag = inbound_tag,
 						outboundTag = outbound_tag,
-						network = e["network"] or "tcp,udp",
+						network = network ~= "" and network or "tcp,udp",
 						source = source,
 						--sourcePort = e["sourcePort"] ~= "" and e["sourcePort"] or nil,
-						port = e["port"] ~= "" and e["port"] or nil,
+						port = port ~= "" and port or nil,
 						protocol = protocols
 					}
 					if domains then
@@ -1659,7 +1661,7 @@ function gen_config(var)
 						_rule.ip = ip
 						table.insert(rules, _rule)
 					end
-					if not domains and not ip and protocols then
+					if not domains and not ip and (network ~= "" or rule.port) then
 						table.insert(rules, rule)
 					end
 				end
@@ -2155,7 +2157,7 @@ function gen_config(var)
 		}
 
 		local direct_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "direct",
 			settings = {
 				firewall = {{ action = "allow" }}
@@ -2174,7 +2176,7 @@ function gen_config(var)
 		end
 
 		local blackhole_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "blackhole",
 			settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} }
 		}
@@ -2185,7 +2187,7 @@ function gen_config(var)
 		end
 		for index, value in ipairs(config.outbounds) do
 			local pt = value.protocol
-			local exclude = { blackhole=1, dns=1, freedom=1, loopback=1 }
+			local exclude = { blackhole=1, dns=1, direct=1, loopback=1 }
 			if not value["_flag_proxy_tag"] and value["_id"] and pt and not exclude[pt] and not NO_RUN then
 				sys.call(string.format("echo '%s' >> %s", value["_id"], api.TMP_PATH .. "/direct_node_list"))
 			end
@@ -2279,7 +2281,7 @@ function gen_proto_config(var)
 
 	-- 额外传出连接
 	table.insert(outbounds, {
-		protocol = "freedom",
+		protocol = "direct",
 		tag = "direct",
 		settings = {
 			firewall = {{ action = "allow" }}
