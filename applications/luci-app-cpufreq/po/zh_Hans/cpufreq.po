@@ -49,8 +49,8 @@ msgid "Max CPU Freq cannot be lower than Min CPU Freq."
 msgstr "最大 CPU 频率不能低于最小 CPU 频率。"
 
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:61
-msgid "Max Turbo Boost CPU Freq"
-msgstr "最大 Turbo Boost CPU 频率"
+msgid "Max CPU Freq"
+msgstr "最大 CPU 频率"
 
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:56
 msgid "Min Idle CPU Freq"
@@ -73,3 +73,15 @@ msgstr "不支持的设备！"
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:36
 msgid "Your device/kernel does not support CPU frequency scaling."
 msgstr "您的 设备/内核 不支持 CPU 动态调频。"
+
+msgid "Turbo mode"
+msgstr "Turbo 模式"
+
+msgid "Higher frequencies may cause instability."
+msgstr "更高的频率可能导致系统不稳定。"
+
+msgid "Turbo frequency limit"
+msgstr "Turbo 频率上限"
+
+msgid "Enable Turbo frequency at startup"
+msgstr "开机时启用 Turbo 频率"

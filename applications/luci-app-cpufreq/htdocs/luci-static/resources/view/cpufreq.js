@@ -58,7 +58,7 @@ return view.extend({
 					o.value(freq);
 				o.rmempty = false;
 
-				o = s.taboption(index, form.ListValue, 'maxfreq' + index, _('Max Turbo Boost CPU Freq'));
+				o = s.taboption(index, form.ListValue, 'maxfreq' + index, _('Max CPU Freq'));
 				for (let freq of data[1][i].freqs)
 					o.value(freq);
 				o.validate = function(section_id, value) {
@@ -72,6 +72,24 @@ return view.extend({
 						return _('Max CPU Freq cannot be lower than Min CPU Freq.');
 
 					return true;
+				}
+
+				const boosts = data[1][i].boosts || [];
+				if (boosts.length) {
+					o = s.taboption(index, form.Flag, 'turbo' + index, _('Turbo mode'),
+						_('Higher frequencies may cause instability.'));
+					o.default = '0';
+
+					o = s.taboption(index, form.ListValue, 'turbofreq' + index, _('Turbo frequency limit'));
+					o.depends('turbo' + index, '1');
+					for (const freq of boosts)
+						o.value(freq, (+freq / 1000) + ' MHz');
+					o.default = boosts[0];
+					o.rmempty = false;
+
+					o = s.taboption(index, form.Flag, 'turbo_boot' + index, _('Enable Turbo frequency at startup'));
+					o.depends('turbo' + index, '1');
+					o.default = '0';
 				}
 
 				o = s.taboption(index, form.Value, 'sdfactor' + index, _('CPU Switching Sampling rate'),

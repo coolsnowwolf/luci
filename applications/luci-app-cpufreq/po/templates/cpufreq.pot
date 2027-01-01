@@ -42,7 +42,7 @@ msgid "Max CPU Freq cannot be lower than Min CPU Freq."
 msgstr ""
 
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:61
-msgid "Max Turbo Boost CPU Freq"
+msgid "Max CPU Freq"
 msgstr ""
 
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:56
@@ -65,4 +65,16 @@ msgstr ""
 
 #: applications/luci-app-cpufreq/htdocs/luci-static/resources/view/cpufreq.js:36
 msgid "Your device/kernel does not support CPU frequency scaling."
+msgstr ""
+
+msgid "Turbo mode"
+msgstr ""
+
+msgid "Higher frequencies may cause instability."
+msgstr ""
+
+msgid "Turbo frequency limit"
+msgstr ""
+
+msgid "Enable Turbo frequency at startup"
 msgstr ""
