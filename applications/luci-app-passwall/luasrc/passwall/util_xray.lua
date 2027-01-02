@@ -148,8 +148,23 @@ function gen_outbound(flag, node, tag, proxy_table)
 		end
 
 		node.address = (node.address or ""):lower()
-		local node_domains, download_sockopt = {}
+		local node_domains = {}
 		if api.datatypes.hostname(node.address) and not api.is_ip(node.address) then table.insert(node_domains, node.address) end
+
+		local user_agent = node.user_agent ~= "" and node.user_agent or nil
+		local flow
+		if node.protocol == "vless" and node.flow and node.flow ~= "" then
+			local encrypted = node.encryption and node.encryption ~= "" and node.encryption ~= "none"
+			local plain_tcp = (node.transport == "raw" or node.transport == "tcp")
+				and (not node.tcp_guise or node.tcp_guise == "" or node.tcp_guise == "none")
+			if encrypted or (node.tls == "1" and plain_tcp) then flow = node.flow end
+		end
+
+		local reality_fp = "chrome"
+		if node.stream_security == "reality" and node.type == "Xray" and node.fingerprint and node.fingerprint ~= "" then
+			local invalid = { unsafe = true, hellogolang = true, golang = true, none = true }
+			if not invalid[node.fingerprint:lower()] then reality_fp = node.fingerprint end
+		end
 
 		result = {
 			_id = node_id,
@@ -190,8 +205,8 @@ function gen_outbound(flag, node, tag, proxy_table)
 					serverName = node.tls_serverName,
 					publicKey = node.reality_publicKey,
 					shortId = node.reality_shortId or "",
-					spiderX = node.reality_spiderX or "/",
-					fingerprint = (node.type == "Xray" and node.fingerprint and node.fingerprint ~= "") and node.fingerprint or "chrome",
+					spiderX = (node.reality_spiderX or ""):gsub("^/?", "/"),
+					fingerprint = reality_fp,
 					mldsa65Verify = (node.use_mldsa65Verify == "1") and node.reality_mldsa65Verify or nil
 				} or nil,
 				rawSettings = ((node.transport == "raw" or node.transport == "tcp") and node.protocol ~= "socks" and (node.tcp_guise and node.tcp_guise ~= "none")) and {
@@ -217,7 +232,6 @@ function gen_outbound(flag, node, tag, proxy_table)
 								elseif host == "" then
 									host = nil
 								end
-								local user_agent = node.user_agent ~= "" and node.user_agent or nil
 								if not host and not user_agent then return nil end
 								-- Xray replaces its whole default header map when any header is set.
 								return {
@@ -239,9 +253,7 @@ function gen_outbound(flag, node, tag, proxy_table)
 				wsSettings = (node.transport == "ws") and {
 					path = node.ws_path or "/",
 					host = node.ws_host,
-					headers = node.user_agent and {
-						["User-Agent"] = node.user_agent
-					} or nil,
+					headers = user_agent and { ["User-Agent"] = user_agent } or nil,
 					maxEarlyData = tonumber(node.ws_maxEarlyData) or nil,
 					earlyDataHeaderName = (node.ws_earlyDataHeaderName) and node.ws_earlyDataHeaderName or nil,
 					heartbeatPeriod = tonumber(node.ws_heartbeatPeriod) or nil
@@ -258,9 +270,7 @@ function gen_outbound(flag, node, tag, proxy_table)
 				httpupgradeSettings = (node.transport == "httpupgrade") and {
 					path = node.httpupgrade_path or "/",
 					host = node.httpupgrade_host,
-					headers =  node.user_agent and {
-						["User-Agent"] = node.user_agent
-					} or nil
+					headers = user_agent and { ["User-Agent"] = user_agent } or nil
 				} or nil,
 				xhttpSettings = (node.transport == "xhttp") and {
 					mode = node.xhttp_mode or "auto",
@@ -282,16 +292,24 @@ function gen_outbound(flag, node, tag, proxy_table)
 							local strategy = sockopt.domainStrategy or sockopt.DomainStrategy
 							local address = download.address or download.Address
 							if type(address) == "string" and api.datatypes.hostname(address) and not api.is_ip(address)
-								and (not strategy or (strategy ~= "" and strategy:lower() ~= "asis")) then
+								and type(strategy) == "string" and strategy ~= "" and strategy:lower() ~= "asis" then
 								table.insert(node_domains, address:lower())
-								if not strategy then download_sockopt = sockopt end
 							end
 						end
 						-- 处理 User-Agent
-						if node.user_agent and node.user_agent ~= "" then
-							extra.headers = extra.headers or {}
-							if not extra.headers["User-Agent"] and not extra.headers["user-agent"] then
-								extra.headers["User-Agent"] = node.user_agent
+						if user_agent then
+							local key = extra.Headers and not extra.headers and "Headers" or "headers"
+							extra[key] = extra[key] or {}
+							local headers = extra[key]
+							if type(headers) == "table" then
+								local has_ua = false
+								for name in pairs(headers) do
+									if type(name) == "string" and name:lower() == "user-agent" then
+										has_ua = true
+										break
+									end
+								end
+								if not has_ua then headers["User-Agent"] = user_agent end
 							end
 						end
 						return api.cleanEmptyTables(extra)
@@ -451,8 +469,7 @@ function gen_outbound(flag, node, tag, proxy_table)
 				port = tonumber(node.port),
 				id = (node.protocol == "vmess" or node.protocol == "vless") and node.uuid or nil,
 				encryption = (node.protocol == "vless") and ((node.encryption and node.encryption ~= "") and node.encryption or "none") or nil,
-				flow = (node.protocol == "vless" and (node.tls == "1" or (node.encryption and node.encryption ~= "" and node.encryption ~= "none"))
-					and node.flow and node.flow ~= "") and node.flow or nil,
+				flow = flow,
 				security = (node.protocol == "vmess") and node.security or nil,
 				user = (node.protocol == "socks" or node.protocol == "http") and node.username or nil,
 				pass = (node.protocol == "socks" or node.protocol == "http") and node.password or nil,
@@ -538,14 +555,6 @@ function gen_outbound(flag, node, tag, proxy_table)
 				end
 			end
 			if not config_address or config_address == "" then return result end
-			-- 仅自定义节点 DNS 时，让未指定解析策略的下载通道跟随上行。
-			if download_sockopt then
-				local upload = result.streamSettings.sockopt
-				download_sockopt.domainStrategy = upload.domainStrategy ~= "" and upload.domainStrategy or "UseIP"
-				if upload.happyEyeballs and not (download_sockopt.happyEyeballs or download_sockopt.HappyEyeballs) then
-					download_sockopt.happyEyeballs = api.clone(upload.happyEyeballs)
-				end
-			end
 			local dns_key = dns_proto .. "|" .. config_address .. "|" .. tostring(config_port)
 			if not GLOBAL.DNS_SERVER[dns_key] then
 				GLOBAL.DNS_SERVER[dns_key] = {
@@ -1305,7 +1314,8 @@ function gen_config(var)
 			end
 			local loopback_outbound = gen_loopback(loopback_tag, loopback_dst)
 			local inbound_tag = loopback_outbound.settings.inboundTag
-			table.insert(rules, { inboundTag = { inbound_tag }, balancerTag = balancer_tag })
+			-- 优先匹配负载均衡回环流量，避免被用户分流规则截获
+			table.insert(rules, 1, { inboundTag = { inbound_tag }, balancerTag = balancer_tag })
 			return balancer_tag, loopback_outbound
 		end
 
@@ -1390,9 +1400,17 @@ function gen_config(var)
 					end
 				end
 			end
-			if node.chain_proxy == "3" and node.outbound_iface then
-				if outbound.streamSettings and outbound.streamSettings.sockopt then
-					outbound.streamSettings.sockopt.interface = node.outbound_iface
+			if node.chain_proxy == "3" and node.outbound_iface and node.outbound_iface ~= "" then
+				local stream = outbound.streamSettings
+				if stream and stream.sockopt then
+					stream.sockopt.interface = node.outbound_iface
+					-- XHTTP 下载通道未指定出站接口时，跟随主连接。
+					local extra = stream.xhttpSettings and stream.xhttpSettings.extra
+					local download = extra and (extra.downloadSettings or extra.DownloadSettings)
+					local sockopt = type(download) == "table" and (download.sockopt or download.Sockopt)
+					if sockopt and not (sockopt.interface or sockopt.Interface) then
+						sockopt.interface = node.outbound_iface
+					end
 				end
 			end
 			return default_outTag, last_insert_outbound
@@ -1562,6 +1580,17 @@ function gen_config(var)
 					})
 				end
 			end
+			-- 黑洞规则带有连接限制时，不在 DNS 层阻断整个域名。
+			local function can_dns_block(e)
+				local network = api.trim(e.network)
+				return (network == "" or network == "tcp,udp")
+					and api.trim(e.protocol) == ""
+					and api.trim(e.inbound) == ""
+					and api.trim(e.source) == ""
+					and api.trim(e.sourcePort) == ""
+					and api.trim(e.port) == ""
+			end
+
 			foreach_shunt_rule(function(e)
 				if node["shunt_group"] ~= e.group then
 					return
@@ -1572,7 +1601,7 @@ function gen_config(var)
 						outbound_tag = default_outboundTag
 					end
 					local protocols = nil
-					if e["protocol"] and e["protocol"] ~= "" then
+					if api.trim(e.protocol or "") ~= "" then
 						protocols = {}
 						string.gsub(e["protocol"], '[^' .. " " .. ']+', function(w)
 							table.insert(protocols, w)
@@ -1614,7 +1643,7 @@ function gen_config(var)
 							domain_table.fakedns = true
 						end
 						if #domains == 0 then domains = nil end
-						if outbound_tag and domains then
+						if outbound_tag and domains and (outbound_tag ~= "blackhole" or can_dns_block(e)) then
 							table.insert(dns_domain_rules, api.clone(domain_table))
 						end
 					end
@@ -1661,7 +1690,8 @@ function gen_config(var)
 						_rule.ip = ip
 						table.insert(rules, _rule)
 					end
-					if not domains and not ip and (network ~= "" or rule.port) then
+					local has_target = api.trim(e.domain_list or "") ~= "" or api.trim(e.ip_list or "") ~= ""
+					if not domains and not ip and not has_target and (network ~= "" or rule.port or rule.protocol) then
 						table.insert(rules, rule)
 					end
 				end
